@@ -15,7 +15,7 @@
     { "pattern": "adote.ansehi.com.br", "custom_domain": true }
   ],
   "vars": {
-    "MODO_TESTE": "1",
+    "MODO_TESTE": "0",
     "META_PIXEL_ID": "29388893074110401"
   },
   "keep_vars": true,
