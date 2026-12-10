@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel ANSEHI</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#421400">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/img/icon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Painel ANSEHI">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Faculty+Glyphic&family=Albert+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bean:#421400;--bean2:#2c0d00;--burg:#7F081E;--tan:#CEB887;--gold:#d9c495;--lime:#DBDF71;--paper:#f6efe2;--card:#fffdf8;--ink:#2a0c00;--mute:#7a6455;--line:#e6dccb;--ok:#2f6b3a;--warn:#9a5b00}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "Albert Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Faculty Glyphic",Georgia,serif;font-weight:400;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--burg)}
+header{position:sticky;top:0;z-index:5;background:var(--bean);color:var(--paper);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px}
+header img{height:30px}
+header h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .quem{font-size:12px;opacity:.8;text-align:right}
+main{max-width:980px;margin:0 auto;padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
+nav.abas{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bean2);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav.abas a{flex:1;text-align:center;color:var(--tan);text-decoration:none;font-size:11px;padding:4px 0;border-radius:10px}
+nav.abas a b{display:block;font-size:19px;line-height:1.2;font-weight:400}
+nav.abas a.on{color:var(--paper);background:rgba(206,184,135,.16)}
+@media(min-width:900px){nav.abas{top:62px;bottom:auto;left:auto;right:auto;position:sticky;max-width:980px;margin:0 auto;border-radius:0 0 14px 14px}main{padding-bottom:60px}}
+.fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:7;background:var(--burg);color:#fff;border:0;border-radius:999px;padding:14px 20px;font-weight:700;box-shadow:0 6px 20px rgba(66,20,0,.35)}
+@media(min-width:900px){.fab{bottom:24px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi small{display:block;color:var(--mute);font-size:12px}
+.kpi b{font-size:22px;font-family:"Faculty Glyphic",Georgia,serif;font-weight:400}
+.kpi i{display:block;font-style:normal;font-size:12px;color:var(--mute)}
+.tit{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.tit h2{font-size:20px}
+.linha{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.linha:first-child{border-top:0}
+.linha .t{font-weight:600}
+.linha .s{color:var(--mute);font-size:13px}
+.linha .v{text-align:right;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#efe6d4;color:var(--bean);margin:2px 4px 0 0}
+.tag.site{background:#e8efd8;color:#3d5410}
+.tag.eq{background:#f2dfe2;color:var(--burg)}
+.tag.canc{background:#eee;color:#777;text-decoration:line-through}
+.tag.pend{background:#fff0d6;color:var(--warn)}
+.tag.ok{background:#dcefdc;color:var(--ok)}
+.btn{border:0;border-radius:999px;padding:10px 16px;background:var(--bean);color:var(--paper);font-weight:600;cursor:pointer}
+.btn.sec{background:#efe6d4;color:var(--bean)}
+.btn.perigo{background:#f6dcdf;color:var(--burg)}
+.btn.peq{padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.5}
+.barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;background:#efe6d4;border-radius:999px;padding:3px;gap:2px;overflow-x:auto}
+.seg button{border:0;background:none;padding:7px 12px;border-radius:999px;white-space:nowrap;color:var(--bean)}
+.seg button.on{background:var(--bean);color:var(--paper)}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+textarea{min-height:70px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
+.chk{display:flex;gap:8px;align-items:center;margin:12px 0 0;color:var(--ink);font-size:14px}
+.chk input{width:auto}
+.vazio{color:var(--mute);text-align:center;padding:24px 8px}
+.aviso{background:#fff6e0;border:1px solid #efd9a6;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.erro{background:#fbe3e5;border:1px solid #efb9bf;color:var(--burg);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.folha{position:fixed;inset:0;z-index:20;background:rgba(31,9,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.folha .caixa{background:var(--paper);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.folha{align-items:center}.folha .caixa{border-radius:20px}}
+.folha .topo{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.folha .x{border:0;background:#efe6d4;border-radius:999px;width:34px;height:34px;font-size:18px}
+.entrar{min-height:100vh;display:grid;place-items:center;background:var(--bean);padding:24px}
+.entrar .caixa{background:var(--paper);border-radius:20px;padding:24px;width:100%;max-width:380px}
+.entrar img{display:block;width:150px;margin:0 auto 14px}
+.barras{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#efe6d4;margin:6px 0 2px}
+.barras span{display:block;height:100%}
+.vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin-top:8px}
+.vids button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 0;font-size:12px}
+.vids button.apadrinhada{background:var(--bean);color:var(--paper);border-color:var(--bean)}
+.vids button.reservada{background:var(--tan);border-color:var(--tan)}
+.vids button.pendente{background:#fff0d6}
+.vids button.sel{outline:3px solid var(--burg)}
+.toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;z-index:30;font-size:14px;max-width:90vw}
+.instalar{background:var(--bean);color:var(--paper);border-radius:16px;padding:14px;margin-bottom:12px;display:flex;gap:12px;align-items:center}
+.instalar img{width:44px;height:44px;border-radius:10px}
+.instalar p{margin:0;font-size:14px;flex:1}
+.instalar .btn{background:var(--tan);color:var(--ink)}
+.busca{margin-bottom:10px}
+.mini{font-size:12px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:8px 6px;border-top:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:12px}
+.direita{text-align:right}
+.copiar{display:flex;gap:6px}
+.copiar input{font-size:12px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (c) => ((c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+const quando = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const hoje = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+const semana = (iso) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(iso + 'T12:00:00').getDay()];
+const fone = (w) => (w ? `<a href="https://wa.me/${w.length <= 11 ? '55' + w : w}" target="_blank" rel="noopener">${esc(w)}</a>` : '');
+const cpfFmt = (c) => (c && c.length === 11 ? `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}` : c || '');
+const tagOrigem = (o) => `<span class="tag ${o === 'Site' ? 'site' : 'eq'}">${esc(o)}</span>`;
+const tagStatus = (s) => (s === 'cancelada' ? '<span class="tag canc">cancelada</span>' : s === 'pendente' ? '<span class="tag pend">aguardando pagamento</span>' : '');
+
+let EU = null, CFG = null, rotaAtual = '';
+const estado = { visitaFiltro: 'proximas', adoteFiltro: 'todas', busca: '' };
+
+async function api(caminho, opcoes = {}) {
+  const r = await fetch('/api/' + caminho, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opcoes, body: opcoes.body ? JSON.stringify(opcoes.body) : undefined });
+  const d = await r.json().catch(() => ({ erro: 'Sem conexão. Tente de novo.' }));
+  if (r.status === 401 && !caminho.startsWith('entrar') && !caminho.startsWith('convite')) { EU = null; telaEntrar(); throw new Error('sessao'); }
+  if (!r.ok) throw new Error(d.erro || 'Algo deu errado.');
+  return d;
+}
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+// ---------- Entrar e convite ----------
+
+function telaEntrar(aviso = '') {
+  $('#app').innerHTML = `<div class="entrar"><form class="caixa" id="fEntrar">
+    <img src="/img/logo.png" alt="ANSEHI Vinícola" style="filter:brightness(.25)">
+    <h2 style="text-align:center;font-size:22px;margin-bottom:6px">Painel da equipe</h2>
+    ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}
+    <label>E-mail</label><input name="email" type="email" autocomplete="username" required>
+    <label>Senha</label><input name="senha" type="password" autocomplete="current-password" required>
+    <div id="eEntrar"></div>
+    <button class="btn" style="width:100%;margin-top:16px">Entrar</button>
+    <p class="mini" style="text-align:center;margin-top:14px">Ainda não tem acesso? Peça o link a um sócio.</p></form></div>`;
+  $('#fEntrar').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try { await api('entrar', { method: 'POST', body: { email: f.get('email'), senha: f.get('senha') } }); await iniciar(); }
+    catch (er) { if (er.message !== 'sessao') $('#eEntrar').innerHTML = `<div class="erro">${esc(er.message)}</div>`; }
+  };
+}
+
+async function telaConvite(token) {
+  let c;
+  try { c = await api('convite/' + token); } catch (e) { history.replaceState(null, '', '/'); return telaEntrar(e.message); }
+  $('#app').innerHTML = `<div class="entrar"><form class="caixa" id="fConv">
+    <img src="/img/logo.png" alt="ANSEHI Vinícola" style="filter:brightness(.25)">
+    <h2 style="text-align:center;font-size:22px">Olá, ${esc(c.nome)}!</h2>
+    <p style="text-align:center;color:var(--mute);margin:6px 0 4px">Crie seu acesso ao painel da ANSEHI. Perfil: <b>${esc(c.perfil)}</b>.</p>
+    <label>Seu e-mail</label><input name="email" type="email" autocomplete="username" value="${esc(c.email)}" required>
+    <label>Crie uma senha (mínimo 8 caracteres)</label><input name="senha" type="password" autocomplete="new-password" minlength="8" required>
+    <div id="eConv"></div>
+    <button class="btn" style="width:100%;margin-top:16px">Criar acesso</button></form></div>`;
+  $('#fConv').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try { await api('convite/' + token, { method: 'POST', body: { email: f.get('email'), senha: f.get('senha') } }); history.replaceState(null, '', '/#inicio'); await iniciar(); }
+    catch (er) { $('#eConv').innerHTML = `<div class="erro">${esc(er.message)}</div>`; }
+  };
+}
+
+// ---------- Casca ----------
+
+const ABAS = [['inicio', '◎', 'Início'], ['visita', '◷', 'Visita'], ['adote', '❦', 'Adote'], ['padrinhos', '♥', 'Padrinhos'], ['mais', '≡', 'Mais']];
+function casca() {
+  $('#app').innerHTML = `<header><img src="/img/logo.png" alt="ANSEHI"><h1 id="titulo">Painel</h1><div class="quem">${esc(EU.nome)}<br>${esc(CFG.perfis[EU.perfil])}</div></header>
+    <nav class="abas">${ABAS.map(([id, ic, nome]) => `<a href="#${id}" data-aba="${id}"><b>${ic}</b>${nome}</a>`).join('')}</nav>
+    <main id="conteudo"></main><button class="fab" id="fab">+ Lançar venda</button>`;
+  $('#fab').onclick = escolherLancamento;
+}
+
+async function rotear() {
+  if (!EU) return;
+  const h = location.hash.slice(1) || 'inicio';
+  const [aba, arg] = h.split('/');
+  rotaAtual = h;
+  document.querySelectorAll('nav.abas a').forEach((a) => a.classList.toggle('on', a.dataset.aba === (aba === 'padrinho' ? 'padrinhos' : ['equipe', 'datas', 'historico', 'exportar'].includes(aba) ? 'mais' : aba)));
+  const el = $('#conteudo');
+  el.innerHTML = '<p class="vazio">Carregando…</p>';
+  try {
+    if (aba === 'inicio') await telaInicio(el, arg);
+    else if (aba === 'visita') await telaVisita(el);
+    else if (aba === 'datas') await telaDatas(el);
+    else if (aba === 'adote') await telaAdote(el);
+    else if (aba === 'padrinhos') await telaPadrinhos(el);
+    else if (aba === 'padrinho') await telaPadrinho(el, Number(arg));
+    else if (aba === 'mais') telaMais(el);
+    else if (aba === 'equipe') await telaEquipe(el);
+    else if (aba === 'historico') await telaHistorico(el);
+    else if (aba === 'exportar') await telaExportar(el);
+    else location.hash = 'inicio';
+  } catch (e) { if (e.message !== 'sessao') el.innerHTML = `<div class="erro">${esc(e.message)}</div>`; }
+  window.scrollTo(0, 0);
+}
+const titulo = (t) => { $('#titulo').textContent = t; document.title = t + ' · Painel ANSEHI'; };
+
+// ---------- Início ----------
+
+function cardInstalar() {
+  const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (instalado || localStorage.getItem('painel_instalar_fechado')) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<div class="instalar" id="cInst"><img src="/img/icon-192.png" alt=""><p><b>Instale o painel no celular.</b><br>${ios ? 'No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.' : 'Toque em Instalar para usar como aplicativo.'}</p>
+    ${ios ? '' : '<button class="btn peq" id="bInst">Instalar</button>'}<button class="x" style="background:none;border:0;color:var(--tan);font-size:20px" id="fInst">×</button></div>`;
+}
+let promptInstalar = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalar = e; });
+
+async function telaInicio(el, mesArg) {
+  titulo('Início');
+  const mes = mesArg || hoje().slice(0, 7);
+  const d = await api('inicio?mes=' + mes);
+  const [y, m] = mes.split('-').map(Number);
+  const nm = new Date(y, m - 1, 15).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const nomeMes = nm[0].toUpperCase() + nm.slice(1);
+  const ant = new Date(y, m - 2, 15).toISOString().slice(0, 7), prox = new Date(y, m, 15).toISOString().slice(0, 7);
+  const origens = Object.entries(d.origens).sort((a, b) => b[1].valor - a[1].valor);
+  const totalV = d.visita.valor + d.adote.valor;
+  const cores = ['#421400', '#7F081E', '#CEB887', '#8a6a3a', '#DBDF71', '#b9a37a'];
+  el.innerHTML = `${cardInstalar()}
+    <div class="tit"><a class="btn sec peq" href="#inicio/${ant}">‹</a><h2>${nomeMes}</h2><a class="btn sec peq" href="#inicio/${prox}">›</a></div>
+    <div class="kpis">
+      <div class="kpi"><small>Vendido no mês</small><b>${brl(totalV)}</b><i>${d.visita.vendas + d.adote.vendas} vendas</i></div>
+      <div class="kpi"><small>Adote uma Videira</small><b>${brl(d.adote.valor)}</b><i>${d.adote.vendas} adoções</i></div>
+      <div class="kpi"><small>Visita Fundadora</small><b>${brl(d.visita.valor)}</b><i>${d.visita.vendas} reservas · ${d.visita.pessoas} pessoas${d.visita.cortesias ? ` · ${d.visita.cortesias} cortesia(s)` : ''}</i></div>
+      <div class="kpi"><small>Cashback em aberto</small><b>${brl(d.cashbackAberto)}</b><i>saldo dos padrinhos</i></div>
+    </div>
+    <div class="card"><h3 style="font-size:17px">Vendas por origem</h3>
+      ${origens.length ? `<div class="barras">${origens.map(([, v], i) => `<span style="width:${totalV ? (v.valor / totalV) * 100 : 100 / origens.length}%;background:${cores[i % cores.length]}"></span>`).join('')}</div>
+      ${origens.map(([k, v], i) => `<div class="linha"><div><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${cores[i % cores.length]};margin-right:6px"></span>${esc(k)}</div><div class="v">${brl(v.valor)} <span class="mini">· ${v.vendas}</span></div></div>`).join('')}`
+      : '<p class="vazio">Nenhuma venda neste mês ainda.</p>'}
+    </div>
+    ${Object.keys(d.adote.planos).length ? `<div class="card"><h3 style="font-size:17px">Adoções por plano</h3>${Object.entries(d.adote.planos).map(([k, n]) => `<div class="linha"><div>${esc(CFG.planos[k]?.nome || k)}</div><div class="v">${n}</div></div>`).join('')}</div>` : ''}
+    <div class="card"><h3 style="font-size:17px">Visitas dos próximos 7 dias</h3>
+      ${d.proximas.length ? d.proximas.map((p) => `<div class="linha"><div>${semana(p.data)}, ${dataBR(p.data)} · ${p.turma}</div><div class="v">${p.pessoas} pessoa(s) <span class="mini">· ${p.reservas} reserva(s)</span></div></div>`).join('') : '<p class="vazio">Nenhuma visita marcada.</p>'}
+    </div>
+    <div class="card"><h3 style="font-size:17px">Últimas vendas do mês</h3>
+      ${d.ultimas.length ? d.ultimas.map((v) => `<div class="linha"><div><div class="t">${esc(v.nome)}</div><div class="s">${v.produto === 'visita' ? 'Visita' : 'Adote'} · ${esc(v.detalhe || '')} · ${quando(v.em)}</div>${tagOrigem(v.origem)}</div><div class="v">${brl(v.valor)}</div></div>`).join('') : '<p class="vazio">Sem vendas.</p>'}
+    </div>`;
+  const ci = $('#cInst');
+  if (ci) {
+    $('#fInst').onclick = () => { localStorage.setItem('painel_instalar_fechado', '1'); ci.remove(); };
+    const b = $('#bInst');
+    if (b) b.onclick = async () => { if (promptInstalar) { promptInstalar.prompt(); await promptInstalar.userChoice; ci.remove(); } else toast('No menu do navegador, toque em “Instalar app” ou “Adicionar à tela inicial”.'); };
+  }
+}
+
+// ---------- Visita Fundadora ----------
+
+async function telaVisita(el) {
+  titulo('Visita Fundadora');
+  const de = estado.visitaFiltro === 'todas' ? '2026-01-01' : hoje();
+  const d = await api('visita?de=' + de);
+  const busca = estado.busca.toLowerCase();
+  let lista = d.reservas.filter((r) => !busca || [r.nome, r.codigo, r.cpf, r.whatsapp].join(' ').toLowerCase().includes(busca));
+  if (estado.visitaFiltro !== 'todas') lista = lista.filter((r) => r.status !== 'cancelada' || estado.visitaFiltro === 'canceladas');
+  if (estado.visitaFiltro === 'canceladas') lista = lista.filter((r) => r.status === 'cancelada');
+  const grupos = {};
+  lista.forEach((r) => { const k = r.data + '|' + r.turma; (grupos[k] = grupos[k] || []).push(r); });
+  el.innerHTML = `<div class="barra" style="margin-bottom:10px"><div class="seg">${[['proximas', 'Próximas'], ['canceladas', 'Canceladas'], ['todas', 'Todas']].map(([k, n]) => `<button data-f="${k}" class="${estado.visitaFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${CFG.pode.datas ? '<a class="btn sec peq" href="#datas">Datas e vagas</a>' : ''}</div>
+    <input class="busca" id="busca" placeholder="Buscar por nome, código, CPF ou WhatsApp" value="${esc(estado.busca)}">
+    ${Object.keys(grupos).length ? Object.entries(grupos).map(([k, rs]) => {
+      const [data, t] = k.split('|');
+      const ativos = rs.filter((r) => r.status !== 'cancelada');
+      return `<div class="card"><div class="tit" style="margin:0 0 4px"><h3 style="font-size:17px">${semana(data)}, ${dataBR(data)} · ${CFG.turmas[t]}</h3><span class="mini">${ativos.reduce((s, r) => s + r.pessoas, 0)} pessoa(s) · ${ativos.filter((r) => r.checkin).length}/${ativos.length} chegaram</span></div>
+        ${rs.map((r) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
+          <div class="s">${r.adultos} adulto(s)${r.jovens ? `, ${r.jovens} de 6 a 17` : ''}${r.criancas ? `, ${r.criancas} até 5` : ''} · ${fone(r.whatsapp)} · ${esc(r.codigo)}</div>
+          ${tagOrigem(r.origem_rotulo)}${r.lancado_por && r.lancado_por !== r.origem_rotulo ? `<span class="tag">${esc(r.lancado_por)}</span>` : ''}${r.canal ? `<span class="tag">${esc(r.canal)}</span>` : ''}${tagStatus(r.status)}${r.checkin ? '<span class="tag ok">chegou</span>' : ''}
+          ${r.obs ? `<div class="mini">${esc(r.obs)}</div>` : ''}</div>
+          <div class="v"><div>${r.valor_centavos ? brl(r.valor_centavos) : 'cortesia'}</div><div class="mini">${esc(r.forma || '')}</div>
+          ${r.status === 'paga' && CFG.pode.checkin ? `<button class="btn ${r.checkin ? 'sec' : ''} peq" data-chk="${r.codigo}" data-des="${r.checkin ? 1 : ''}" style="margin-top:6px">${r.checkin ? 'Desfazer' : 'Check-in'}</button>` : ''}
+          ${r.status !== 'cancelada' && CFG.pode.cancelar ? `<br><button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`).join('')}</div>`;
+    }).join('') : '<p class="vazio">Nenhuma reserva.</p>'}`;
+  el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { estado.visitaFiltro = b.dataset.f; rotear(); }));
+  buscaViva(el, () => telaVisita(el));
+  el.querySelectorAll('[data-chk]').forEach((b) => (b.onclick = async () => { await api(`visita/${b.dataset.chk}/checkin`, { method: 'POST', body: { desfazer: !!b.dataset.des } }); telaVisita(el); }));
+  el.querySelectorAll('[data-canc]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`visita/${b.dataset.canc}/cancelar`, { method: 'POST' }); toast('Reserva cancelada. A vaga voltou para a venda.'); telaVisita(el); })));
+}
+
+function buscaViva(el, recarregar) {
+  const i = $('#busca', el);
+  let t;
+  i.oninput = () => { clearTimeout(t); t = setTimeout(() => { estado.busca = i.value; recarregar().then(() => { const n = $('#busca'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 350); };
+}
+
+function confirmar(b, acao) {
+  if (!b.dataset.ok) { const txt = b.textContent; b.dataset.ok = 1; b.textContent = 'Confirmar?'; setTimeout(() => { delete b.dataset.ok; b.textContent = txt; }, 4000); return; }
+  b.disabled = true;
+  acao().catch((e) => { toast(e.message); b.disabled = false; });
+}
+
+async function telaDatas(el) {
+  titulo('Datas e vagas');
+  const d = await api('visita/datas');
+  el.innerHTML = `<p class="mini">Turmas das 10h, 13h e 15h. A turma seguinte só abre quando a anterior lota. Para abrir um dia fora do sábado, use o campo abaixo.</p>
+    <div class="card barra"><input type="date" id="novaData" style="flex:1;min-width:150px"><input type="number" id="novaCap" value="25" min="1" style="width:90px"><button class="btn" id="bAbrir">Abrir data</button></div>
+    <div class="card">${d.datas.map((x) => `<div class="linha"><div><div class="t">${semana(x.data)}, ${dataBR(x.data)}</div><div class="s">${x.turmas.map((p, i) => `${CFG.turmas[i]}: ${p}/${x.capacidade}`).join(' · ')}</div>${x.aberta ? '<span class="tag ok">aberta</span>' : '<span class="tag canc">fechada</span>'}</div>
+      <div class="v"><input type="number" value="${x.capacidade}" min="1" data-cap="${x.data}" style="width:72px;padding:6px"><br><button class="btn ${x.aberta ? 'perigo' : ''} peq" data-dt="${x.data}" data-ab="${x.aberta ? 0 : 1}" style="margin-top:6px">${x.aberta ? 'Fechar' : 'Abrir'}</button></div></div>`).join('')}</div>`;
+  const salvar = async (data, aberta, capacidade) => { await api('visita/datas', { method: 'POST', body: { data, aberta, capacidade } }); toast('Data salva.'); telaDatas(el); };
+  $('#bAbrir').onclick = () => { const v = $('#novaData').value; if (v) salvar(v, true, Number($('#novaCap').value)); };
+  el.querySelectorAll('[data-dt]').forEach((b) => (b.onclick = () => salvar(b.dataset.dt, b.dataset.ab === '1', Number(el.querySelector(`[data-cap="${b.dataset.dt}"]`).value))));
+  el.querySelectorAll('[data-cap]').forEach((i) => (i.onchange = () => { const linha = el.querySelector(`[data-dt="${i.dataset.cap}"]`); salvar(i.dataset.cap, linha.dataset.ab === '0', Number(i.value)); }));
+}
+
+// ---------- Adote ----------
+
+async function telaAdote(el) {
+  titulo('Adote uma Videira');
+  const d = await api('adote');
+  const busca = estado.busca.toLowerCase();
+  let lista = d.pedidos.filter((r) => !busca || [r.nome, r.codigo, r.cpf, r.whatsapp, r.placa_nome, r.cf_id, r.alv_id].join(' ').toLowerCase().includes(busca));
+  if (estado.adoteFiltro === 'pagas') lista = lista.filter((r) => r.status === 'paga');
+  if (estado.adoteFiltro === 'canceladas') lista = lista.filter((r) => r.status === 'cancelada');
+  const tot = d.bancadas.reduce((s, b) => ({ total: s.total + b.cf.total + b.alv.total, ap: s.ap + b.cf.apadrinhadas + b.alv.apadrinhadas, res: s.res + b.cf.reservadas + b.alv.reservadas }), { total: 0, ap: 0, res: 0 });
+  el.innerHTML = `<div class="kpis">
+      <div class="kpi"><small>Apadrinhadas</small><b>${tot.ap}</b><i>de ${tot.total.toLocaleString('pt-BR')} videiras</i></div>
+      <div class="kpi"><small>Reservadas pela ANSEHI</small><b>${tot.res}</b><i>fora da venda</i></div>
+      <div class="kpi"><small>Livres</small><b>${(tot.total - tot.ap - tot.res).toLocaleString('pt-BR')}</b><i>para o site</i></div>
+      <div class="kpi"><small>Pedidos pagos</small><b>${d.pedidos.filter((p) => p.status === 'paga').length}</b><i>no site e pela equipe</i></div></div>
+    <div class="card"><h3 style="font-size:17px">Bancadas</h3><table><tr><th>Bancada</th><th class="direita">Cabernet Franc</th><th class="direita">Alvarinho</th></tr>
+      ${d.bancadas.map((b) => `<tr><td><a href="#" data-banc="${b.bancada}">${b.bancada}</a></td><td class="direita">${b.cf.apadrinhadas} / ${b.cf.total - b.cf.reservadas}${b.cf.reservadas ? ` <span class="mini">(+${b.cf.reservadas} res.)</span>` : ''}</td><td class="direita">${b.alv.total ? `${b.alv.apadrinhadas} / ${b.alv.total - b.alv.reservadas}${b.alv.reservadas ? ` <span class="mini">(+${b.alv.reservadas} res.)</span>` : ''}` : '–'}</td></tr>`).join('')}
+    </table><p class="mini">Apadrinhadas / disponíveis para venda. Toque na bancada para ver videira por videira.</p></div>
+    <div class="barra" style="margin:14px 0 10px"><div class="seg">${[['todas', 'Todos'], ['pagas', 'Pagos'], ['canceladas', 'Cancelados']].map(([k, n]) => `<button data-f="${k}" class="${estado.adoteFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <input class="busca" id="busca" placeholder="Buscar por nome, código, CPF, placa ou videira" value="${esc(estado.busca)}">
+    <div class="card">${lista.length ? lista.map((r) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
+      <div class="s">${esc(r.plano_nome)} · ${esc(r.cf_id)}${r.alv_id ? ' + ' + esc(r.alv_id) : ''} · ${quando(r.criado_em)} · ${esc(r.codigo)}</div>
+      <div class="s">Placa: ${esc(r.placa_nome || '')}${r.placa2_nome ? ' / ' + esc(r.placa2_nome) : ''} · ${fone(r.whatsapp)}</div>
+      ${tagOrigem(r.origem_rotulo)}${r.canal ? `<span class="tag">${esc(r.canal)}</span>` : ''}${r.presente ? '<span class="tag">presente</span>' : ''}${tagStatus(r.status)}
+      ${r.obs ? `<div class="mini">${esc(r.obs)}</div>` : ''}</div>
+      <div class="v">${brl(r.valor_centavos)}<div class="mini">${esc(r.forma || '')}${r.parcelas ? ' ' + r.parcelas + 'x' : ''}</div>
+      ${r.status === 'paga' && CFG.pode.cancelar ? `<button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`).join('') : '<p class="vazio">Nenhum pedido.</p>'}</div>`;
+  el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { estado.adoteFiltro = b.dataset.f; rotear(); }));
+  buscaViva(el, () => telaAdote(el));
+  el.querySelectorAll('[data-banc]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); verBancada(a.dataset.banc); }));
+  el.querySelectorAll('[data-canc]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`adote/${b.dataset.canc}/cancelar`, { method: 'POST' }); toast('Adoção cancelada. A videira voltou para a venda.'); telaAdote(el); })));
+}
+
+// Grade de videiras de uma fileira. modo 'ver' (sócio libera/reserva) ou 'escolher' (formulário de lançamento).
+async function gradeVideiras(alvo, bancada, fileira, uva, modo, aoEscolher, selecionada) {
+  alvo.innerHTML = '<p class="mini">Carregando…</p>';
+  const d = await api(`adote/ocupadas?bancada=${bancada}&fileira=${fileira}&uva=${uva}`);
+  const occ = new Map(d.ocupadas.map((o) => [o.numero, o]));
+  alvo.innerHTML = `<div class="mini">${d.total} videiras · <span class="tag" style="background:#fff;border:1px solid var(--line)">livre</span><span class="tag" style="background:var(--bean);color:var(--paper)">apadrinhada</span><span class="tag" style="background:var(--tan)">reservada</span></div>
+    <div class="vids">${Array.from({ length: d.total }, (_, i) => i + 1).map((n) => { const o = occ.get(n); const sel = selecionada === n; return `<button type="button" data-n="${n}" class="${o ? o.situacao : ''}${sel ? ' sel' : ''}" title="${o ? esc(o.situacao + (o.nota ? ': ' + o.nota : '') + (o.codigo ? ' ' + o.codigo : '')) : 'livre'}">${n}</button>`; }).join('')}</div>`;
+  alvo.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => aoEscolher(Number(b.dataset.n), occ.get(Number(b.dataset.n)))));
+}
+
+function verBancada(bancada) {
+  folha(`Bancada ${bancada}`, `<div class="g2"><div><label>Fileira</label><select id="vbF"><option value="1">1 (junto ao talude)</option><option value="2">2</option><option value="3">3 (beirada)</option></select></div>
+    <div><label>Uva</label><select id="vbU"><option value="cf">Cabernet Franc</option>${bancada !== 'Raiz' ? '<option value="alv">Alvarinho</option>' : ''}</select></div></div>
+    <div id="vbG" style="margin-top:12px"></div><div id="vbA"></div>`, (cx) => {
+    const carregar = () => gradeVideiras($('#vbG', cx), bancada, $('#vbF', cx).value, $('#vbU', cx).value, 'ver', (n, o) => {
+      const id = `${bancada} F${$('#vbF', cx).value} #${String(n).padStart(3, '0')}`;
+      const chave = `${bancada}|${$('#vbF', cx).value}|${$('#vbU', cx).value}|${n}`;
+      const a = $('#vbA', cx);
+      if (!CFG.pode.videira) { a.innerHTML = `<div class="aviso">${esc(id)}: ${o ? esc(o.situacao + (o.nota ? ' · ' + o.nota : '')) : 'livre'}</div>`; return; }
+      if (!o) a.innerHTML = `<div class="card" style="margin-top:12px"><b>${esc(id)}</b> está livre.<label>Motivo da reserva (ex.: influenciador)</label><input id="vbN"><button class="btn" id="vbR" style="margin-top:10px">Reservar para a ANSEHI</button></div>`;
+      else if (o.situacao === 'reservada') a.innerHTML = `<div class="card" style="margin-top:12px"><b>${esc(id)}</b> está reservada${o.nota ? ': ' + esc(o.nota) : ''}.<br><button class="btn" id="vbL" style="margin-top:10px">Liberar para venda</button></div>`;
+      else a.innerHTML = `<div class="aviso">${esc(id)}: ${esc(o.situacao)}${o.codigo ? ' · pedido ' + esc(o.codigo) : ''}${o.nota ? ' · ' + esc(o.nota) : ''}</div>`;
+      const r = $('#vbR', cx), l = $('#vbL', cx);
+      if (r) r.onclick = async () => { try { await api('adote/videira', { method: 'POST', body: { chave, acao: 'reservar', nota: $('#vbN', cx).value } }); toast('Videira reservada.'); a.innerHTML = ''; carregar(); } catch (e) { toast(e.message); } };
+      if (l) l.onclick = async () => { try { await api('adote/videira', { method: 'POST', body: { chave, acao: 'liberar' } }); toast('Videira liberada para venda.'); a.innerHTML = ''; carregar(); } catch (e) { toast(e.message); } };
+    });
+    $('#vbF', cx).onchange = carregar; $('#vbU', cx).onchange = carregar; carregar();
+  });
+}
+
+// ---------- Padrinhos ----------
+
+async function telaPadrinhos(el) {
+  titulo('Padrinhos');
+  const d = await api('padrinhos');
+  const busca = estado.busca.toLowerCase();
+  const lista = d.padrinhos.filter((p) => !busca || [p.nome, p.cpf, p.whatsapp, p.cf_id, p.alv_id].join(' ').toLowerCase().includes(busca));
+  const ativos = d.padrinhos.filter((p) => p.ativo);
+  el.innerHTML = `<div class="kpis">
+      <div class="kpi"><small>Padrinhos ativos</small><b>${ativos.length}</b></div>
+      <div class="kpi"><small>Sem CPF</small><b>${ativos.filter((p) => !p.cpf).length}</b><i>sem CPF não há cashback</i></div>
+      <div class="kpi"><small>Cashback em aberto</small><b>${brl(ativos.reduce((s, p) => s + (p.cashback || 0), 0))}</b></div>
+      <div class="kpi"><small>Por plano</small><i>${Object.entries(CFG.planos).map(([k, v]) => `${v.nome}: ${ativos.filter((p) => p.plano === k).length}`).join('<br>')}</i></div></div>
+    <div class="barra" style="margin-bottom:10px">${CFG.pode.padrinho ? '<button class="btn sec peq" id="bNovoP">+ Cadastrar padrinho antigo</button>' : ''}${CFG.pode.cashback ? '<button class="btn sec peq" id="bCash">Lançar cashback por CPF</button>' : ''}</div>
+    <input class="busca" id="busca" placeholder="Buscar por nome, CPF, WhatsApp ou videira" value="${esc(estado.busca)}">
+    <div class="card">${lista.length ? lista.map((p) => `<a class="linha" href="#padrinho/${p.id}" style="text-decoration:none;color:inherit"><div><div class="t">${esc(p.nome)}</div>
+      <div class="s">${esc(p.plano_nome)} · ${esc(p.cf_id || 'sem videira')}${p.alv_id ? ' + ' + esc(p.alv_id) : ''}${p.cpf ? '' : ' · <b style="color:var(--warn)">sem CPF</b>'}</div>
+      ${p.ativo ? '' : '<span class="tag canc">inativo</span>'}${p.emblemas.map((e) => `<span class="tag">${esc(CFG.emblemas[e])}</span>`).join('')}</div>
+      <div class="v">${brl(p.cashback)}<div class="mini">cashback ${p.pct}%</div></div></a>`).join('') : '<p class="vazio">Nenhum padrinho.</p>'}</div>`;
+  buscaViva(el, () => telaPadrinhos(el));
+  const n = $('#bNovoP'); if (n) n.onclick = () => formPadrinho(null);
+  const c = $('#bCash'); if (c) c.onclick = () => formCashback('');
+}
+
+async function telaPadrinho(el, id) {
+  const d = await api('padrinhos/' + id);
+  const p = d.padrinho;
+  titulo(p.nome);
+  el.innerHTML = `<a href="#padrinhos" class="mini">‹ Padrinhos</a>
+    <div class="card" style="margin-top:8px"><div class="tit" style="margin:0"><h2>${esc(p.nome)}</h2>${CFG.pode.padrinho ? '<button class="btn sec peq" id="bEd">Editar</button>' : ''}</div>
+      <p style="margin:6px 0">${esc(p.plano_nome)} · cashback ${p.pct}% ${p.ativo ? '<span class="tag ok">ativo</span>' : '<span class="tag canc">inativo</span>'}</p>
+      <table>
+        <tr><th>Videira</th><td>${esc(p.cf_id || '[A DEFINIR]')}${p.alv_id ? ' + ' + esc(p.alv_id) : ''}</td></tr>
+        <tr><th>CPF</th><td>${p.cpf ? cpfFmt(p.cpf) : '<b style="color:var(--warn)">falta o CPF</b>'}</td></tr>
+        <tr><th>WhatsApp</th><td>${fone(p.whatsapp) || '–'}</td></tr>
+        <tr><th>E-mail</th><td>${esc(p.email || '–')}</td></tr>
+        <tr><th>Endereço</th><td>${esc(p.endereco || '–')}</td></tr>
+        <tr><th>Padrinho desde</th><td>${p.desde ? dataBR(p.desde) : '–'}</td></tr>
+        <tr><th>Origem</th><td>${esc(p.origem === 'site' ? 'Site' : p.origem === 'importado' ? 'Planilha antiga' : p.origem)}${p.pedido ? ' · ' + esc(p.pedido) : ''}</td></tr>
+        <tr><th>Relatório</th><td>${p.relatorio ? `<a href="https://relatorio.ansehi.com.br/${esc(p.relatorio)}/" target="_blank">relatorio.ansehi.com.br/${esc(p.relatorio)}</a>` : '–'}</td></tr>
+        ${d.cortesia ? `<tr><th>Visita Fundadora</th><td><a href="${esc(d.cortesia)}" target="_blank">link da cortesia</a></td></tr>` : ''}
+        ${p.obs ? `<tr><th>Obs.</th><td>${esc(p.obs)}</td></tr>` : ''}
+      </table></div>
+    <div class="card"><h3 style="font-size:17px">Emblemas de campo</h3>
+      ${Object.entries(CFG.emblemas).map(([k, n]) => `<label class="chk"><input type="checkbox" data-emb="${k}" ${p.emblemas.includes(k) ? 'checked' : ''} ${CFG.pode.padrinho ? '' : 'disabled'}> ${esc(n)}</label>`).join('')}</div>
+    <div class="card"><div class="tit" style="margin:0 0 6px"><h3 style="font-size:17px">Cashback: ${brl(d.saldo)}</h3>${CFG.pode.cashback && p.cpf ? '<button class="btn sec peq" id="bCashP">Lançar</button>' : ''}</div>
+      ${d.extrato.length ? d.extrato.map((c) => `<div class="linha"><div><div>${esc(c.obs || c.fonte)}</div><div class="s">${quando(c.em)} · ${esc(c.usuario)}${c.base_centavos ? ` · ${c.pct}% de ${brl(c.base_centavos)}` : ''}</div></div><div class="v" style="color:${c.tipo === 'credito' ? 'var(--ok)' : 'var(--burg)'}">${c.tipo === 'credito' ? '+' : '−'} ${brl(c.valor_centavos)}</div></div>`).join('') : `<p class="vazio">${p.cpf ? 'Nenhum movimento ainda.' : 'Cadastre o CPF para o cashback começar a contar.'}</p>`}</div>
+    ${d.visitas.length ? `<div class="card"><h3 style="font-size:17px">Visitas</h3>${d.visitas.map((v) => `<div class="linha"><div>${dataBR(v.data)} · ${v.turma} · ${v.pessoas} pessoa(s)</div><div class="v">${v.valor_centavos ? brl(v.valor_centavos) : 'cortesia'} ${tagStatus(v.status)}</div></div>`).join('')}</div>` : ''}`;
+  const ed = $('#bEd'); if (ed) ed.onclick = () => formPadrinho(p);
+  const cb = $('#bCashP'); if (cb) cb.onclick = () => formCashback(p.cpf);
+  el.querySelectorAll('[data-emb]').forEach((i) => (i.onchange = async () => {
+    const emb = [...el.querySelectorAll('[data-emb]:checked')].map((x) => x.dataset.emb);
+    try { await api('padrinhos/' + id, { method: 'POST', body: { emblemas: emb } }); toast('Emblemas salvos.'); } catch (e) { toast(e.message); }
+  }));
+}
+
+function formPadrinho(p) {
+  const v = (k) => esc(p?.[k] ?? '');
+  folha(p ? 'Editar padrinho' : 'Cadastrar padrinho antigo', `
+    ${p ? '' : '<p class="mini">Para quem adotou antes do site novo. Quem compra pelo site ou é lançado pela equipe entra aqui sozinho.</p>'}
+    <label>Nome (como aparece no relatório)</label><input name="nome" value="${v('nome')}" required>
+    <div class="g2"><div><label>Plano</label><select name="plano">${Object.entries(CFG.planos).map(([k, x]) => `<option value="${k}" ${p?.plano === k ? 'selected' : ''}>${x.nome}</option>`).join('')}</select></div>
+    <div><label>Padrinho desde</label><input name="desde" type="date" value="${v('desde')}"></div></div>
+    <div class="g2"><div><label>Videira Cabernet Franc</label><input name="cf" placeholder="Raiz F3 #007" value="${esc(p?.cf_id || '')}"></div><div><label>Videira Alvarinho (Duetto)</label><input name="alv" placeholder="Brisa F1 #003" value="${esc(p?.alv_id || '')}"></div></div>
+    <div class="g2"><div><label>CPF</label><input name="cpf" inputmode="numeric" value="${v('cpf')}"></div><div><label>WhatsApp</label><input name="whatsapp" inputmode="tel" value="${v('whatsapp')}"></div></div>
+    <label>E-mail</label><input name="email" type="email" value="${v('email')}">
+    <label>Endereço</label><input name="endereco" value="${v('endereco')}">
+    <label>Código do relatório (relatorio.ansehi.com.br/<b>código</b>)</label><input name="relatorio" value="${v('relatorio')}">
+    <label>Observações</label><textarea name="obs">${v('obs')}</textarea>
+    ${p ? `<label class="chk"><input type="checkbox" name="ativo" ${p.ativo ? 'checked' : ''}> Adoção ativa</label>` : ''}
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:16px">Salvar</button>`, null, async (f) => {
+    const b = Object.fromEntries(['nome', 'plano', 'desde', 'cf', 'alv', 'cpf', 'whatsapp', 'email', 'endereco', 'relatorio', 'obs'].map((k) => [k, f.get(k)]));
+    if (p) b.ativo = f.get('ativo') === 'on';
+    const r = await api(p ? 'padrinhos/' + p.id : 'padrinhos', { method: 'POST', body: b });
+    toast('Padrinho salvo.');
+    location.hash = 'padrinho/' + r.id; rotear();
+  });
+}
+
+function formCashback(cpf) {
+  folha('Lançar cashback', `
+    <div class="seg" id="cbTipo"><button type="button" class="on" data-t="loja">Compra na loja</button><button type="button" data-t="uso">Usou o saldo</button></div>
+    <p class="mini" id="cbAj">Lance o valor pago na loja da vinícola. O painel calcula o cashback pelo plano (3% ou 5%).</p>
+    <label>CPF do padrinho</label><input name="cpf" inputmode="numeric" value="${esc(cpf)}" required>
+    <label id="cbVl">Valor da compra (R$)</label><input name="valor" inputmode="decimal" required>
+    <label>Descrição</label><input name="obs" placeholder="Ex.: 2 garrafas Cabernet Franc">
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:16px">Lançar</button>`, (cx) => {
+    cx.dataset.tipo = 'loja';
+    cx.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => {
+      cx.dataset.tipo = b.dataset.t;
+      cx.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b));
+      $('#cbVl', cx).textContent = b.dataset.t === 'loja' ? 'Valor da compra (R$)' : 'Valor do saldo usado (R$)';
+      $('#cbAj', cx).textContent = b.dataset.t === 'loja' ? 'Lance o valor pago na loja da vinícola. O painel calcula o cashback pelo plano (3% ou 5%).' : 'O saldo usado sai do extrato do padrinho.';
+    }));
+  }, async (f, cx) => {
+    await api('cashback', { method: 'POST', body: { tipo: cx.dataset.tipo, cpf: f.get('cpf'), valor: f.get('valor'), obs: f.get('obs') } });
+    toast('Cashback lançado.'); rotear();
+  });
+}
+
+// ---------- Lançar venda ----------
+
+function escolherLancamento() {
+  folha('Lançar venda', `<p class="mini">Para vendas pagas fora do site (Pix direto, maquininha, dinheiro) ou cortesias. A venda fica no seu nome.</p>
+    <button class="btn" style="width:100%;margin-top:10px" id="lV">Visita Fundadora</button>
+    <button class="btn" style="width:100%;margin-top:10px" id="lA">Adote uma Videira</button>`, (cx) => {
+    $('#lV', cx).onclick = formVisita; $('#lA', cx).onclick = formAdote;
+  });
+}
+
+const camposPagamento = (valorPadrao = '') => `
+  <div class="g2"><div><label>Forma de pagamento</label><select name="forma"><option value="pix">Pix</option><option value="cartao">Cartão (maquininha)</option><option value="dinheiro">Dinheiro</option><option value="cortesia">Cortesia (sem cobrança)</option></select></div>
+  <div><label>Valor pago (R$)</label><input name="valor" inputmode="decimal" value="${valorPadrao}"></div></div>
+  <label>Canal da venda</label><select name="canal">${Object.entries(CFG.canais).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>`;
+
+function formVisita() {
+  folha('Lançar Visita Fundadora', `
+    <div class="g2"><div><label>Data</label><input name="data" type="date" min="${hoje()}" required></div><div><label>Turma</label><select name="turma">${CFG.turmas.map((t, i) => `<option value="${i}">${t}</option>`).join('')}</select></div></div>
+    <div class="g3"><div><label>Adultos</label><input name="adultos" type="number" min="1" value="2"></div><div><label>6 a 17 anos</label><input name="jovens" type="number" min="0" value="0"></div><div><label>Até 5 anos</label><input name="criancas" type="number" min="0" value="0"></div></div>
+    <label>Nome do cliente</label><input name="nome" required>
+    <div class="g2"><div><label>WhatsApp</label><input name="whatsapp" inputmode="tel" required></div><div><label>CPF (para cashback de padrinho)</label><input name="cpf" inputmode="numeric"></div></div>
+    <label>E-mail (opcional)</label><input name="email" type="email">
+    ${camposPagamento()}
+    <label>Observações</label><textarea name="obs"></textarea>
+    ${CFG.pode.cancelar ? '<label class="chk"><input type="checkbox" name="forcar"> Lançar mesmo sem vaga na turma</label>' : ''}
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:16px">Lançar visita</button>`, null, async (f) => {
+    const b = Object.fromEntries(['data', 'turma', 'adultos', 'jovens', 'criancas', 'nome', 'whatsapp', 'cpf', 'email', 'forma', 'valor', 'canal', 'obs'].map((k) => [k, f.get(k)]));
+    b.forcar = f.get('forcar') === 'on';
+    const r = await api('visita', { method: 'POST', body: b });
+    toast(`Visita lançada: ${r.codigo}`); location.hash = 'visita'; rotear();
+  });
+}
+
+function formAdote() {
+  const sel = { cf: null, alv: null };
+  folha('Lançar adoção', `
+    <label>Plano</label><select name="plano">${Object.entries(CFG.planos).map(([k, x]) => `<option value="${k}">${x.nome} · ${brl(x.centavos)}</option>`).join('')}</select>
+    <div class="card" style="margin-top:12px"><b>Videira Cabernet Franc</b>
+      <div class="g2"><div><label>Bancada</label><select data-b="cf">${CFG.bancadas.map((b) => `<option>${b}</option>`).join('')}</select></div><div><label>Fileira</label><select data-f="cf"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div></div>
+      <div data-g="cf"></div><p class="mini" data-s="cf">Toque numa videira livre (branca).</p></div>
+    <div class="card" id="boxAlv" style="display:none"><b>Videira Alvarinho</b>
+      <div class="g2"><div><label>Bancada</label><select data-b="alv">${CFG.bancadas.filter((b) => b !== 'Raiz').map((b) => `<option>${b}</option>`).join('')}</select></div><div><label>Fileira</label><select data-f="alv"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div></div>
+      <div data-g="alv"></div><p class="mini" data-s="alv">Toque numa videira livre (branca).</p></div>
+    <label>Nome na placa <span id="plCf"></span></label><input name="placa_nome" maxlength="36" required>
+    <label>Frase da placa (opcional)</label><input name="placa_frase" maxlength="80">
+    <div id="boxPl2" style="display:none"><label>Nome na placa da Alvarinho</label><input name="placa2_nome" maxlength="36"><label>Frase da placa da Alvarinho (opcional)</label><input name="placa2_frase" maxlength="80"></div>
+    <label>Nome do padrinho (quem paga)</label><input name="nome" required>
+    <div class="g2"><div><label>CPF</label><input name="cpf" inputmode="numeric" required></div><div><label>WhatsApp</label><input name="whatsapp" inputmode="tel" required></div></div>
+    <label>E-mail (opcional)</label><input name="email" type="email">
+    ${camposPagamento((CFG.planos.ess.centavos / 100).toFixed(2).replace('.', ','))}
+    <label class="chk"><input type="checkbox" name="presente"> É presente</label>
+    <label class="chk"><input type="checkbox" name="imagem"> Cliente autorizou uso de imagem</label>
+    <label>Observações</label><textarea name="obs"></textarea>
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:16px">Lançar adoção</button>`, (cx) => {
+    const plano = cx.querySelector('[name=plano]');
+    const grade = (uva) => {
+      const b = cx.querySelector(`[data-b=${uva}]`).value, f = cx.querySelector(`[data-f=${uva}]`).value;
+      gradeVideiras(cx.querySelector(`[data-g=${uva}]`), b, f, uva, 'escolher', (n, o) => {
+        if (o && !(o.situacao === 'reservada' && CFG.pode.videira)) { toast(o.situacao === 'reservada' ? 'Reservada pela ANSEHI: só um sócio usa.' : 'Essa videira já tem padrinho.'); return; }
+        sel[uva] = `${b}|${f}|${uva}|${n}`;
+        cx.querySelector(`[data-s=${uva}]`).innerHTML = `Escolhida: <b>${b} F${f} #${String(n).padStart(3, '0')}</b>${o ? ' (era reservada)' : ''}`;
+        grade(uva);
+      }, sel[uva] && sel[uva].startsWith(`${b}|${f}|`) ? Number(sel[uva].split('|')[3]) : null);
+    };
+    ['cf', 'alv'].forEach((u) => { cx.querySelector(`[data-b=${u}]`).onchange = () => grade(u); cx.querySelector(`[data-f=${u}]`).onchange = () => grade(u); });
+    plano.onchange = () => {
+      const duo = plano.value === 'duo';
+      $('#boxAlv', cx).style.display = duo ? '' : 'none'; $('#boxPl2', cx).style.display = duo ? '' : 'none';
+      $('#plCf', cx).textContent = duo ? 'da Cabernet Franc' : '';
+      cx.querySelector('[name=valor]').value = (CFG.planos[plano.value].centavos / 100).toFixed(2).replace('.', ',');
+      if (duo && !cx.querySelector('[data-g=alv]').innerHTML) grade('alv');
+    };
+    grade('cf');
+  }, async (f) => {
+    if (!sel.cf) throw new Error('Escolha a videira Cabernet Franc.');
+    if (f.get('plano') === 'duo' && !sel.alv) throw new Error('Escolha a videira Alvarinho.');
+    const b = Object.fromEntries(['plano', 'placa_nome', 'placa_frase', 'placa2_nome', 'placa2_frase', 'nome', 'cpf', 'whatsapp', 'email', 'forma', 'valor', 'canal', 'obs'].map((k) => [k, f.get(k)]));
+    Object.assign(b, { cf: sel.cf, alv: f.get('plano') === 'duo' ? sel.alv : null, presente: f.get('presente') === 'on', imagem: f.get('imagem') === 'on' });
+    const r = await api('adote', { method: 'POST', body: b });
+    location.hash = 'adote'; rotear();
+    if (r.linkVisita) folha('Adoção lançada', `<p>Pedido <b>${esc(r.codigo)}</b>.</p><p>Este plano dá direito à Visita Fundadora. Envie ao padrinho o link para agendar sem pagar:</p>${campoCopiar(r.linkVisita)}`, ligarCopiar);
+    else toast(`Adoção lançada: ${r.codigo}`);
+  });
+}
+
+// ---------- Mais: equipe, exportar, histórico ----------
+
+function telaMais(el) {
+  titulo('Mais');
+  el.innerHTML = `<div class="card">
+    ${CFG.pode.equipe ? '<a class="linha" href="#equipe" style="text-decoration:none;color:inherit"><div class="t">Equipe e acessos</div><div>›</div></a>' : ''}
+    ${CFG.pode.datas ? '<a class="linha" href="#datas" style="text-decoration:none;color:inherit"><div class="t">Datas e vagas da Visita</div><div>›</div></a>' : ''}
+    ${CFG.pode.equipe ? '<a class="linha" href="#exportar" style="text-decoration:none;color:inherit"><div class="t">Planilha e exportação</div><div>›</div></a>' : ''}
+    ${CFG.pode.equipe ? '<a class="linha" href="#historico" style="text-decoration:none;color:inherit"><div class="t">Histórico de alterações</div><div>›</div></a>' : ''}
+    <div class="linha"><div><div class="t">${esc(EU.nome)}</div><div class="s">${esc(EU.email || '')} · ${esc(CFG.perfis[EU.perfil])}</div></div><button class="btn sec peq" id="bSair">Sair</button></div></div>`;
+  $('#bSair').onclick = async () => { await api('sair', { method: 'POST' }); EU = null; telaEntrar(); };
+}
+
+const campoCopiar = (txt) => `<div class="copiar"><input readonly value="${esc(txt)}"><button type="button" class="btn peq" data-copiar="${esc(txt)}">Copiar</button></div>`;
+function ligarCopiar(cx) {
+  cx.querySelectorAll('[data-copiar]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copiar); toast('Copiado.'); } catch { b.previousElementSibling.select(); } }));
+}
+
+async function telaEquipe(el) {
+  titulo('Equipe');
+  const d = await api('equipe');
+  el.innerHTML = `<div class="card"><h3 style="font-size:17px">Convidar pessoa</h3>
+      <div class="g2"><div><label>Nome</label><input id="cvN"></div><div><label>Perfil</label><select id="cvP">${Object.entries(CFG.perfis).map(([k, n]) => `<option value="${k}" ${k === 'vendas' ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+      <p class="mini">Sócio: tudo. Operação: lança, faz check-in, edita padrinhos e cashback. Vendas: lança vendas.</p>
+      <button class="btn" id="cvB">Gerar link de acesso</button><div id="cvL"></div></div>
+    <div class="card">${d.equipe.map((p) => `<div class="linha"><div><div class="t">${esc(p.nome)}</div><div class="s">${esc(p.email || 'ainda não criou o acesso')}</div>${p.ativo ? '' : '<span class="tag canc">sem acesso</span>'}</div>
+      <div class="v"><select data-perf="${p.id}" style="width:auto;padding:6px">${Object.entries(CFG.perfis).map(([k, n]) => `<option value="${k}" ${p.perfil === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      <div style="margin-top:6px"><button class="btn sec peq" data-link="${p.id}">Novo link</button> ${p.id !== EU.id ? `<button class="btn ${p.ativo ? 'perigo' : ''} peq" data-at="${p.id}" data-v="${p.ativo ? 0 : 1}">${p.ativo ? 'Tirar acesso' : 'Devolver'}</button>` : ''}</div></div></div>`).join('')}</div>`;
+  const mostrar = (r) => { $('#cvL').innerHTML = `<p style="margin:12px 0 6px">Mande este link para <b>${esc(r.nome)}</b> pelo WhatsApp. Vale por 7 dias e só funciona uma vez:</p>${campoCopiar(r.link)}<a class="btn sec peq" style="margin-top:8px;display:inline-block" target="_blank" href="https://wa.me/?text=${encodeURIComponent(`Olá, ${r.nome}! Este é o seu acesso ao Painel ANSEHI. Abra no celular, crie sua senha e depois instale na tela de início: ${r.link}`)}">Enviar pelo WhatsApp</a>`; ligarCopiar($('#cvL')); window.scrollTo(0, 0); };
+  $('#cvB').onclick = async () => { try { mostrar(await api('equipe', { method: 'POST', body: { nome: $('#cvN').value, perfil: $('#cvP').value } })); $('#cvN').value = ''; } catch (e) { toast(e.message); } };
+  el.querySelectorAll('[data-link]').forEach((b) => (b.onclick = async () => mostrar(await api(`equipe/${b.dataset.link}/convite`, { method: 'POST' }))));
+  el.querySelectorAll('[data-perf]').forEach((s) => (s.onchange = async () => { try { await api('equipe/' + s.dataset.perf, { method: 'POST', body: { perfil: s.value } }); toast('Perfil alterado.'); } catch (e) { toast(e.message); telaEquipe(el); } }));
+  el.querySelectorAll('[data-at]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api('equipe/' + b.dataset.at, { method: 'POST', body: { ativo: b.dataset.v === '1' } }); telaEquipe(el); })));
+}
+
+async function telaExportar(el) {
+  titulo('Planilha');
+  const d = await api('exportar');
+  el.innerHTML = `<div class="card"><h3 style="font-size:17px">Planilha atualizada sozinha</h3>
+    <p>Na planilha do Google, crie uma aba para cada item abaixo e cole na célula A1 a fórmula. O Google atualiza os dados sozinho, mais ou menos de hora em hora. Ninguém precisa digitar na planilha.</p>
+    ${[['padrinhos', 'Padrinhos (com cashback)'], ['adocoes', 'Adoções'], ['visitas', 'Visitas'], ['cashback', 'Extrato de cashback']].map(([k, n]) => `<label>${n}</label>${campoCopiar(`=IMPORTDATA("${d[k]}")`)}`).join('')}
+    <div class="aviso">Esses endereços dão acesso aos dados. Não compartilhe fora da planilha da equipe.</div>
+    <p class="mini">Para baixar agora em Excel, abra o endereço (sem a fórmula) no navegador.</p></div>`;
+  ligarCopiar(el);
+}
+
+async function telaHistorico(el) {
+  titulo('Histórico');
+  const d = await api('historico');
+  el.innerHTML = `<div class="card">${d.historico.map((h) => `<div class="linha"><div><div><b>${esc(h.usuario)}</b> ${esc(h.acao)} ${esc(h.alvo || '')}</div><div class="s">${quando(h.em)}</div></div></div>`).join('') || '<p class="vazio">Nada ainda.</p>'}</div>`;
+}
+
+// ---------- Folha (janela de baixo) ----------
+
+function folha(tit, html, aoAbrir, aoEnviar) {
+  const f = document.createElement('div');
+  f.className = 'folha';
+  f.innerHTML = `<form class="caixa"><div class="topo"><h2 style="font-size:20px">${esc(tit)}</h2><button type="button" class="x">×</button></div>${html}</form>`;
+  document.querySelectorAll('.folha').forEach((x) => x.remove());
+  document.body.appendChild(f);
+  const cx = $('.caixa', f);
+  const fechar = () => f.remove();
+  $('.x', f).onclick = fechar;
+  f.onclick = (e) => { if (e.target === f) fechar(); };
+  if (aoAbrir) aoAbrir(cx);
+  cx.onsubmit = async (e) => {
+    e.preventDefault();
+    if (!aoEnviar) return;
+    const bt = cx.querySelector('button.btn:last-of-type'); if (bt) bt.disabled = true;
+    const er = cx.querySelector('.erroF'); if (er) er.innerHTML = '';
+    try { await aoEnviar(new FormData(cx), cx); if (document.body.contains(f) && f.querySelector('h2').textContent === tit) fechar(); }
+    catch (x) { if (er) er.innerHTML = `<div class="erro">${esc(x.message)}</div>`; else toast(x.message); if (bt) bt.disabled = false; }
+  };
+}
+
+// ---------- Começo ----------
+
+async function iniciar() {
+  const conv = location.hash.match(/^#convite=([A-Za-z0-9_-]+)/);
+  if (conv) return telaConvite(conv[1]);
+  try { const d = await api('eu'); EU = d.usuario; CFG = d; } catch (e) { if (e.message !== 'sessao') telaEntrar(e.message); return; }
+  casca();
+  rotear();
+}
+addEventListener('hashchange', () => { if (location.hash.startsWith('#convite=')) return iniciar(); estado.busca = ''; rotear(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+iniciar();
+</script>
+</body>
+</html>

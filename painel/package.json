@@ -1,0 +1,13 @@
+{
+  "name": "ansehi-painel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/regras.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
