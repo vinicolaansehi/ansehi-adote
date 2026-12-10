@@ -1,0 +1,26 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "ansehi-painel",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/exportar/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ansehi-painel", "database_id": "b6e5e86d-4313-4978-805f-ffcb4027a6fa" },
+    { "binding": "VISITA", "database_name": "ansehi-reservas", "database_id": "097786fa-b753-4727-832a-427579dea874" },
+    { "binding": "ADOTE", "database_name": "ansehi-adote", "database_id": "36eba63c-2cd3-4ffb-b4ea-bd098ca54fd0" }
+  ],
+  "routes": [
+    { "pattern": "painel.ansehi.com.br", "custom_domain": true }
+  ],
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "vars": {
+    "VISITA_INICIO": "2027-01-02",
+    "VISITA_DIAS_SEMANA": "6"
+  },
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}
