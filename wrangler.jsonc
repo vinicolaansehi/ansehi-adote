@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ansehi-adote",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/painel", "/painel/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ansehi-adote", "database_id": "36eba63c-2cd3-4ffb-b4ea-bd098ca54fd0" }
+  ],
+  "routes": [
+    { "pattern": "adote.ansehi.com.br", "custom_domain": true }
+  ],
+  "vars": {
+    "MODO_TESTE": "1",
+    "META_PIXEL_ID": "29388893074110401"
+  },
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "ansehi-adote",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/regras.test.js",
+    "seed": "node scripts/seed.mjs > seed.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
