@@ -68,7 +68,9 @@ async function gravarPedido(env, b, origem) {
   if (origem === 'site' && b.conferi !== true) return { erro: 'Confirme a grafia da placa.' };
   if (origem === 'site' && b.imagem !== true) return { erro: 'Para concluir, é preciso aceitar o uso de imagem.' };
 
-  const valor = PLANOS[plano].centavos;
+  // CPF_TESTE (opcional, na Cloudflare): compra de conferência de R$ 1,00 para esse CPF. Apagar depois do teste.
+  const teste = env.CPF_TESTE && cpf === String(env.CPF_TESTE).replace(/\D/g, '');
+  const valor = teste ? 100 : PLANOS[plano].centavos;
   const codigo = gerarCodigo();
   const agora = Date.now(), expira = agora + (origem === 'ket' ? LINK_HORAS * 3600e3 : RESERVA_MINUTOS * 60e3);
   const chaves = [cf, alv].filter(Boolean);
