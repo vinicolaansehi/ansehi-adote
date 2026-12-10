@@ -56,11 +56,13 @@ async function gravarPedido(env, b, origem) {
   if (falha) return { erro: falha };
   const forma = b.forma === 'pix' ? 'pix' : 'cartao';
   const placa_nome = limpar(b.placa_nome, 36), placa_frase = limpar(b.placa_frase, 80);
+  const placa2_nome = alv ? limpar(b.placa2_nome, 36) : null, placa2_frase = alv ? limpar(b.placa2_frase, 80) : null;
   const placa_data = /^\d{4}-\d{2}-\d{2}$/.test(b.placa_data || '') ? b.placa_data : null;
   const presente = b.presente ? 1 : 0, mensagem = presente ? limpar(b.mensagem, 240) : null;
   const nome = limpar(b.nome), email = limpar(b.email).toLowerCase();
   const whatsapp = limpar(b.whatsapp, 20).replace(/\D/g, ''), cpf = limpar(b.cpf, 14).replace(/\D/g, '');
   if (placa_nome.length < 2) return { erro: 'Informe o nome que vai na placa.' };
+  if (alv && placa2_nome.length < 2) return { erro: 'Informe o nome que vai na placa da Alvarinho.' };
   if (nome.length < 3) return { erro: 'Informe o nome completo.' };
   if (!emailValido(email)) return { erro: 'Informe um e-mail válido.' };
   if (!whatsappValido(whatsapp)) return { erro: 'Informe um WhatsApp válido, com DDD.' };
@@ -80,10 +82,10 @@ async function gravarPedido(env, b, origem) {
   for (const k of chaves) passos.push(db.prepare(`DELETE FROM videiras WHERE chave = ? AND situacao = 'pendente' AND expira_em <= ?`).bind(k, agora));
   for (const k of chaves) passos.push(db.prepare(`INSERT INTO videiras (chave, situacao, codigo, expira_em, atualizado_em) VALUES (?, 'pendente', ?, ?, ?)`).bind(k, codigo, expira, agora));
   passos.push(db.prepare(
-    `INSERT INTO pedidos (codigo, plano, cf, alv, presente, placa_nome, placa_frase, placa_data, mensagem, nome, cpf, email, whatsapp,
+    `INSERT INTO pedidos (codigo, plano, cf, alv, presente, placa_nome, placa_frase, placa2_nome, placa2_frase, placa_data, mensagem, nome, cpf, email, whatsapp,
        valor_centavos, forma, status, imagem_ok, origem, expira_em, criado_em, atualizado_em)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendente',?,?,?,?,?)`)
-    .bind(codigo, plano, cf, alv, presente, placa_nome, placa_frase, placa_data, mensagem, nome, cpf, email, whatsapp, valor, forma,
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendente',?,?,?,?,?)`)
+    .bind(codigo, plano, cf, alv, presente, placa_nome, placa_frase, placa2_nome, placa2_frase, placa_data, mensagem, nome, cpf, email, whatsapp, valor, forma,
       origem === 'site' ? 1 : 0, origem, expira, agora, agora));
   try {
     await db.batch(passos);
@@ -111,7 +113,7 @@ async function detalheLink(codigo, env) {
   if (!r) return erro('Link não encontrado.', 404);
   const expirado = r.status === 'pendente' && r.expira_em <= Date.now();
   return json({ codigo: r.codigo, status: expirado ? 'expirado' : r.status, plano: r.plano, cf: r.cf, alv: r.alv, cf_id: idPlaca(r.cf), alv_id: r.alv ? idPlaca(r.alv) : '',
-    placa_nome: r.placa_nome, placa_frase: r.placa_frase, placa_data: r.placa_data, presente: !!r.presente, primeiro_nome: String(r.nome || '').split(' ')[0],
+    placa_nome: r.placa_nome, placa_frase: r.placa_frase, placa2_nome: r.placa2_nome, placa2_frase: r.placa2_frase, placa_data: r.placa_data, presente: !!r.presente, primeiro_nome: String(r.nome || '').split(' ')[0],
     total: r.valor_centavos, expiraEm: r.expira_em, imagem_ok: !!r.imagem_ok, modoTeste: modoTeste(env), mpPublicKey: env.MP_PUBLIC_KEY || null },
     200, { 'cache-control': 'no-store' });
 }
@@ -271,7 +273,7 @@ async function cancelarPedido(env, ctx, codigo) {
 function linhaPlanilha(r) {
   return {
     codigo: r.codigo, plano: PLANOS[r.plano]?.nome, cabernet: idPlaca(r.cf), alvarinho: r.alv ? idPlaca(r.alv) : '',
-    placa_nome: r.placa_nome, placa_frase: r.placa_frase, placa_data: r.placa_data, presente: r.presente ? 'sim' : 'não', mensagem: r.mensagem || '',
+    placa_nome: r.placa_nome, placa_frase: r.placa_frase, placa2_nome: r.placa2_nome || '', placa2_frase: r.placa2_frase || '', placa_data: r.placa_data, presente: r.presente ? 'sim' : 'não', mensagem: r.mensagem || '',
     nome: r.nome, whatsapp: r.whatsapp, email: r.email, cpf: r.cpf,
     valor: r.valor_centavos / 100, origem: r.origem || 'site', forma: r.forma, parcelas: r.parcelas, status: r.status, obs: r.obs || '',
     criado_em: new Date(r.criado_em).toISOString(),
@@ -295,10 +297,10 @@ async function aoConfirmar(env, r) {
       body: JSON.stringify({ from: env.EMAIL_REMETENTE, to: para, subject: assunto, html }),
     });
     tarefas.push(enviar([r.email], `Bem-vindo ao Adote uma Videira ANSEHI`,
-      `<p>Olá, ${esc(r.nome.split(' ')[0])}!</p><p>Sua adoção no plano <b>${plano}</b> está confirmada.</p><p>${vids}</p><p>Nome na placa: <b>${esc(r.placa_nome)}</b></p><p>Código do pedido: <b>${r.codigo}</b><br>Valor: ${reais(r.valor_centavos)}</p><p>A equipe vai falar com você pelo WhatsApp para combinar a instalação da placa e o calendário de benefícios. Dúvidas: (31) 99832-2656.</p><p>ANSEHI</p>`));
+      `<p>Olá, ${esc(r.nome.split(' ')[0])}!</p><p>Sua adoção no plano <b>${plano}</b> está confirmada.</p><p>${vids}</p><p>${r.alv ? 'Placas' : 'Nome na placa'}: <b>${esc(r.placa_nome)}</b>${r.alv ? ` (Cabernet Franc) e <b>${esc(r.placa2_nome || '')}</b> (Alvarinho)` : ''}</p><p>Código do pedido: <b>${r.codigo}</b><br>Valor: ${reais(r.valor_centavos)}</p><p>A equipe vai falar com você pelo WhatsApp para combinar a instalação da placa e o calendário de benefícios. Dúvidas: (31) 99832-2656.</p><p>ANSEHI</p>`));
     if (env.EMAIL_EQUIPE) {
       tarefas.push(enviar(env.EMAIL_EQUIPE.split(',').map((s) => s.trim()), `Nova adoção ${r.codigo}: ${plano}`,
-        `<p><b>${esc(r.nome)}</b> · WhatsApp ${r.whatsapp} · ${esc(r.email)}</p><p>${vids}</p><p>Placa: ${esc(r.placa_nome)} · ${esc(r.placa_frase || '')}</p><p>${r.presente ? 'Presente. Mensagem: ' + esc(r.mensagem || '') : 'Para a própria pessoa'}</p><p>${reais(r.valor_centavos)} · ${r.forma} ${r.parcelas || ''}x</p>${r.obs ? `<p><b>${esc(r.obs)}</b></p>` : ''}`));
+        `<p><b>${esc(r.nome)}</b> · WhatsApp ${r.whatsapp} · ${esc(r.email)}</p><p>${vids}</p><p>Placa CF: ${esc(r.placa_nome)} · ${esc(r.placa_frase || '')}</p>${r.alv ? `<p>Placa Alvarinho: ${esc(r.placa2_nome || '')} · ${esc(r.placa2_frase || '')}</p>` : ''}<p>${r.presente ? 'Presente. Mensagem: ' + esc(r.mensagem || '') : 'Para a própria pessoa'}</p><p>${reais(r.valor_centavos)} · ${r.forma} ${r.parcelas || ''}x</p>${r.obs ? `<p><b>${esc(r.obs)}</b></p>` : ''}`));
     }
   }
   await Promise.allSettled(tarefas);

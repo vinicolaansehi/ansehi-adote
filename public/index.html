@@ -536,27 +536,31 @@ function paint(){const map=$('#map');if(!map)return;const c=st.cur,duo=st.plan==
   dockVine()}
 function dockVine(){const ok=st.cf&&(st.plan!=='duo'||st.alv);dockHTML(ok?'Continuar':(st.plan==='duo'&&st.cf?'Falta a Alvarinho':'Escolha a videira'),ok,true);$('#nx').onclick=()=>{if(ok){st.step=2;render()}}}
 function fmtD(v){return v?'Adoção '+v.split('-').reverse().join('/'):''}
-function plaque(){const D=st.data;return `<div class="preview"><div class="h"><i></i>Videira apadrinhada por</div><div class="nm" id="pvn">${esc(D.placa||'Nome na placa')}</div><div class="fr" id="pvf">${D.frase?'“'+esc(D.frase)+'”':''}</div><div class="ft"><span>ID ${vid(st.cf.r,st.cf.i)}</span><span id="pvd">${esc(fmtD(D.dt))}</span></div></div>`}
+function plaque1(n){const D=st.data,k=n===2?'2':'',v=n===2?st.alv:st.cf;return `<div class="preview">${st.alv?`<div class="small" style="margin-bottom:8px">${n===2?'Alvarinho':'Cabernet Franc'}</div>`:''}<div class="h"><i></i>Videira apadrinhada por</div><div class="nm" id="pvn${k}">${esc(D['placa'+k]||'Nome na placa')}</div><div class="fr" id="pvf${k}">${D['frase'+k]?'“'+esc(D['frase'+k])+'”':''}</div><div class="ft"><span>ID ${vid(v.r,v.i)}</span><span class="pvd">${esc(fmtD(D.dt))}</span></div></div>`}
+function plaque(){return plaque1(1)+(st.alv?plaque1(2):'')}
 function stepData(){const D=st.data;
-  cob.innerHTML=`<h2>A sua placa</h2><p class="hint">É assim que ela vai ficar no vinhedo, ao lado da videira.</p>
+  const duo=!!st.alv;
+  cob.innerHTML=`<h2>${duo?'As suas placas':'A sua placa'}</h2><p class="hint">${duo?'Uma placa ao lado de cada videira. Podem ter nomes e frases diferentes.':'É assim que ela vai ficar no vinhedo, ao lado da videira.'}</p>
   <div class="tog" style="margin-top:18px"><button type="button" data-g="0" class="${st.gift?'':'on'}">É para mim</button><button type="button" data-g="1" class="${st.gift?'on':''}">É um presente</button></div>
   <div class="dg">
   <form class="f" id="fm">
-   <label class="full">Nome na placa<input name="placa" maxlength="36" required value="${esc(D.placa||'')}" placeholder="Ex.: Ana e Rafael"></label>
-   <label class="full">Frase da placa<input name="frase" maxlength="80" value="${esc(D.frase||'')}" placeholder="Uma frase curta, até 80 caracteres"></label>
+   <label class="full">${duo?'Placa da Cabernet Franc: nome':'Nome na placa'}<input name="placa" maxlength="36" required value="${esc(D.placa||'')}" placeholder="Ex.: Ana e Rafael"></label>
+   <label class="full">${duo?'Placa da Cabernet Franc: frase':'Frase da placa'}<input name="frase" maxlength="80" value="${esc(D.frase||'')}" placeholder="Uma frase curta, até 80 caracteres"></label>
+   ${duo?`<label class="full">Placa da Alvarinho: nome<input name="placa2" maxlength="36" required value="${esc(D.placa2||'')}" placeholder="Pode repetir o nome ou usar outro"></label>
+   <label class="full">Placa da Alvarinho: frase<input name="frase2" maxlength="80" value="${esc(D.frase2||'')}" placeholder="Uma frase curta, até 80 caracteres"></label>`:''}
    <label class="full">Data de adoção na placa<input name="dt" type="date" value="${esc(D.dt||'')}"></label>
    ${st.gift?`<label class="full">Mensagem para quem recebe<textarea name="msg" maxlength="240">${esc(D.msg||'')}</textarea></label><p class="full small" style="margin:-4px 0 0">Os dados abaixo são de quem está presenteando.</p>`:''}
    <label>Nome completo<input name="nome" required autocomplete="name" value="${esc(D.nome||'')}"></label>
    <label>CPF<input name="cpf" required inputmode="numeric" value="${esc(D.cpf||'')}" placeholder="000.000.000-00"></label>
    <label>E-mail<input name="email" type="email" required autocomplete="email" value="${esc(D.email||'')}"></label>
    <label>WhatsApp<input name="whats" required inputmode="tel" autocomplete="tel" value="${esc(D.whats||'')}" placeholder="(31) 9 0000-0000"></label>
-   <label class="full" style="flex-direction:row;align-items:center;font-weight:400"><input type="checkbox" name="conf" required style="min-height:0;width:20px;height:20px" ${D.conf?'checked':''}> Conferi a grafia: é assim que vai na placa.</label>
+   <label class="full" style="flex-direction:row;align-items:center;font-weight:400"><input type="checkbox" name="conf" required style="min-height:0;width:20px;height:20px" ${D.conf?'checked':''}> Conferi a grafia: é assim que vai ${duo?'nas placas':'na placa'}.</label>
    <label class="full" style="flex-direction:row;align-items:flex-start;font-weight:400;font-size:13px;line-height:1.5"><input type="checkbox" name="img" required style="min-height:0;width:20px;height:20px;flex:none;margin-top:1px" ${D.img?'checked':''}> <span>Estou ciente e autorizo a Vinícola ANSEHI a usar, sem custo e sem prazo, fotos, vídeos e outras imagens da placa, da videira e das minhas visitas ao vinhedo, inclusive com a minha imagem e o nome da placa, em materiais publicitários e comerciais, como redes sociais, site, anúncios e impressos.${st.gift?' Vou avisar quem recebe o presente.':''}</span></label>
   </form>
   <div>${plaque()}<p class="small" style="margin-top:12px">Garrafas e chapéu são retirados na vinícola, numa das visitas.</p></div></div>`;
   cob.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{save();st.gift=b.dataset.g==='1';render()});
   const fm=$('#fm');function save(){D.conf=false;D.img=false;new FormData(fm).forEach((v,k)=>D[k]=v)}
-  fm.addEventListener('input',()=>{save();$('#pvn').textContent=D.placa||'Nome na placa';$('#pvf').textContent=D.frase?'“'+D.frase+'”':'';$('#pvd').textContent=fmtD(D.dt)});
+  fm.addEventListener('input',()=>{save();for(const k of duo?['','2']:['']){$('#pvn'+k).textContent=D['placa'+k]||'Nome na placa';$('#pvf'+k).textContent=D['frase'+k]?'“'+D['frase'+k]+'”':''}document.querySelectorAll('.pvd').forEach(e=>e.textContent=fmtD(D.dt))});
   dockHTML('Revisar e pagar',true,true);$('#nx').onclick=()=>{save();if(!fm.reportValidity())return;st.step=3;render()};
 }
 function stepPay(){const p=P(st.plan),i=PLANS.indexOf(p),nx=PLANS[i+1];
@@ -565,7 +569,7 @@ function stepPay(){const p=P(st.plan),i=PLANS.indexOf(p),nx=PLANS[i+1];
    <div class="card"><div class="line"><span><b>Plano ${p.n}</b>, adesão anual</span><span>${brl(p.y)}</span></div>
     <div class="line"><span>Cabernet Franc</span><span>${vid(st.cf.r,st.cf.i)}</span></div>
     ${st.alv?`<div class="line"><span>Alvarinho</span><span>${vid(st.alv.r,st.alv.i)}</span></div>`:''}
-    <div class="line"><span>Nome na placa</span><span>${esc(st.data.placa||'')}</span></div>
+    <div class="line"><span>${st.alv?'Placa da Cabernet Franc':'Nome na placa'}</span><span>${esc(st.data.placa||'')}</span></div>${st.alv?`<div class="line"><span>Placa da Alvarinho</span><span>${esc(st.data.placa2||'')}</span></div>`:''}
     ${st.gift?'<div class="line"><span>Presente</span><span>com mensagem</span></div>':''}
     <ul style="margin:14px 0 0;padding-left:20px;font-size:15px">${p.b.map(x=>`<li>${x}</li>`).join('')}</ul></div>
    ${nx?`<div class="upsell"><div class="k">Upgrade por mais ${brl(r2((nx.y-p.y)/12))} por mês</div><h3>Leve o ${nx.n}</h3><p class="small" style="opacity:.9">${upText(p.id)}</p><button class="btn gold" id="up">Fazer upgrade para o ${nx.n}</button></div>`:''}
@@ -583,7 +587,7 @@ function stepPay(){const p=P(st.plan),i=PLANS.indexOf(p),nx=PLANS[i+1];
 }
 async function criarPedido(){const b=$('#nx');b.disabled=true;b.textContent='Separando sua videira...';st.aviso='';
   const D=st.data,corpo={plano:st.plan,cf:chave(st.cf.r,'cf',st.cf.i),alv:st.alv?chave(st.alv.r,'r',st.alv.i):null,presente:st.gift,
-    placa_nome:D.placa,placa_frase:D.frase,placa_data:D.dt,mensagem:D.msg,nome:D.nome,cpf:D.cpf,email:D.email,whatsapp:D.whats,forma:st.pay==='pix'?'pix':'cartao',conferi:!!D.conf,imagem:!!D.img};
+    placa_nome:D.placa,placa_frase:D.frase,placa2_nome:st.alv?D.placa2:null,placa2_frase:st.alv?D.frase2:null,placa_data:D.dt,mensagem:D.msg,nome:D.nome,cpf:D.cpf,email:D.email,whatsapp:D.whats,forma:st.pay==='pix'?'pix':'cartao',conferi:!!D.conf,imagem:!!D.img};
   let r,j;try{r=await fetch('/api/pedidos',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)});j=await r.json()}catch{j={erro:'Sem conexão. Tente de novo.'}}
   if(!r||!r.ok){st.aviso=j.erro||'Não foi possível continuar.';
     if(r&&r.status===409){await carregarVideiras();if(st.cf&&unav(st.cf.r,'cf',st.cf.i))st.cf=null;if(st.alv&&unav(st.alv.r,'r',st.alv.i))st.alv=null;st.step=1;render();$('.hint').insertAdjacentHTML('afterend','<p class="lockbox" style="margin:14px 0">'+esc(st.aviso)+'</p>');return}
@@ -625,7 +629,7 @@ const deChave=k=>{const[b,f,,n]=k.split('|');return{r:BANC.indexOf(b)*3+(+f-1),i
 async function telaLink(cod){co.classList.add('open');document.body.style.overflow='hidden';dock.style.display='none';$('#track').innerHTML='';
   cob.innerHTML='<p class="hint">Carregando seu pedido...</p>';
   let j;try{const r=await fetch('/api/pedidos/'+encodeURIComponent(cod)+'/link',{cache:'no-store'});j=await r.json();if(!r.ok)throw j}catch(e){cob.innerHTML='<div class="ok"><h2>Link não encontrado.</h2><p>Fale com a ANSEHI pelo <a href="https://wa.me/5531998322656">WhatsApp (31) 99832-2656</a>.</p></div>';return}
-  Object.assign(st,{link:true,plan:j.plan||j.plano,codigo:j.codigo,total:j.total,expira:j.expiraEm,cf:deChave(j.cf),alv:j.alv?deChave(j.alv):null,data:{placa:j.placa_nome,frase:j.placa_frase,dt:j.placa_data,email:''}});
+  Object.assign(st,{link:true,plan:j.plan||j.plano,codigo:j.codigo,total:j.total,expira:j.expiraEm,cf:deChave(j.cf),alv:j.alv?deChave(j.alv):null,data:{placa:j.placa_nome,frase:j.placa_frase,placa2:j.placa2_nome,frase2:j.placa2_frase,dt:j.placa_data,email:''}});
   SRV.modoTeste=j.modoTeste;SRV.mpPublicKey=j.mpPublicKey;
   if(j.status==='paga'){st.step=4;render();return}
   if(j.status!=='pendente'){cob.innerHTML='<div class="ok"><h2>Este link expirou.</h2><p>A videira voltou para o mapa. Peça um novo link pelo <a href="https://wa.me/5531998322656">WhatsApp (31) 99832-2656</a> ou escolha outra no site.</p><button class="btn wine" id="mapa2">Escolher no mapa</button></div>';$('#mapa2').onclick=()=>{st.link=false;st.codigo=null;open(st.plan)};return}

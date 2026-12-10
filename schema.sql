@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
   alv TEXT,                     -- chave da Alvarinho (só Duetto)
   presente INTEGER NOT NULL DEFAULT 0,
   placa_nome TEXT, placa_frase TEXT, placa_data TEXT, mensagem TEXT,
+  placa2_nome TEXT, placa2_frase TEXT,  -- placa da Alvarinho (Duetto)
   nome TEXT, cpf TEXT, email TEXT, whatsapp TEXT,
   valor_centavos INTEGER NOT NULL,
   forma TEXT,                   -- pix, cartao
