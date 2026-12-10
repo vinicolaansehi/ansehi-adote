@@ -18,5 +18,6 @@
     "MODO_TESTE": "1",
     "META_PIXEL_ID": "29388893074110401"
   },
+  "keep_vars": true,
   "observability": { "enabled": true }
 }
