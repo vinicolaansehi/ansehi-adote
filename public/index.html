@@ -649,7 +649,8 @@ function esperar(){const t=setInterval(async()=>{const r=await fetch('/api/pedid
 function sucesso(teste){clearInterval(relogio);st.teste=teste;
   if(!teste){let ja=false;try{ja=localStorage.getItem('ansehiPx'+st.codigo)==='1';localStorage.setItem('ansehiPx'+st.codigo,'1')}catch{}
     if(!ja)px('Purchase',{value:st.total/100,currency:'BRL',num_items:st.alv?2:1,content_name:'Adote uma Videira '+P(st.plan).n,content_type:'product',content_ids:['adote-'+st.plan]},'pc-'+st.codigo)}
-  st.step=4;render()}
+  st.step=4;render();
+  fetch('/api/pedidos/'+st.codigo,{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.visita){st.visita=j.visita;if(st.step===4)render()}}).catch(()=>{})}
 function upText(id){return{
  ess:'Duas garrafas, duas visitas com acompanhante, uma Visita Fundadora, ANSEHI TV ao vivo e 15% de desconto.',
  sel:'Quatro garrafas, chapéu Panamá, Visita Fundadora com acompanhante, até 25% nos parceiros Montanhas de Ouro Preto e 5% de cashback.',
@@ -658,7 +659,8 @@ function stepOk(){dock.style.display='none';$('#track').innerHTML='';
   cob.innerHTML=`<div class="ok"><h2>Bem-vindo à família ANSEHI.</h2>${plaque()}
   <p>${st.gift?'Você vai receber o cartão do presente para entregar.':'Você vai receber a confirmação no e-mail e no WhatsApp.'} A equipe entra em contato para combinar a instalação da placa e o calendário de benefícios.</p>
   <p class="small">Pedido ${st.codigo||''}${st.teste?' · modo de teste, nada foi cobrado':''}</p>
-  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px"><button class="btn wine" id="again">Presentear mais alguém</button><a class="btn ghost" style="color:var(--ink);border-color:var(--ink)" href="https://visita.ansehi.com.br">Agendar a Visita Fundadora</a></div></div>`;
+  ${st.visita?`<div class="card" style="margin-top:22px;text-align:left"><h3 style="font-size:22px">Sua Visita Fundadora já está liberada</h3><p class="small" style="opacity:.85;margin:8px 0 14px">${st.visita.usos>1?st.visita.usos+' visitas':'1 visita'} ${st.visita.pessoas>1?'para você e acompanhante':'para 1 pessoa'}, sem pagar nada. Escolha a data no site de visitas.${st.gift?' Se for presente, encaminhe este link para quem recebe.':''}</p><a class="btn wine" href="${esc(st.visita.link)}" target="_blank" rel="noopener">Agendar minha Visita Fundadora</a><p class="small" style="margin-top:10px;word-break:break-all">${esc(st.visita.link)}</p></div>`:''}
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px"><button class="btn wine" id="again">Presentear mais alguém</button>${st.visita?'':`<a class="btn ghost" style="color:var(--ink);border-color:var(--ink)" href="https://visita.ansehi.com.br">Conhecer a Visita Fundadora</a>`}</div></div>`;
   $('#again').onclick=()=>{Object.assign(st,{step:0,plan:null,cur:null,cf:null,alv:null,gift:true,data:{},codigo:null,aviso:''});carregarVideiras();render()};
 }
 const bar=$('#bar');const io=new IntersectionObserver(e=>bar.classList.toggle('on',!e[0].isIntersecting));io.observe($('.hero'));

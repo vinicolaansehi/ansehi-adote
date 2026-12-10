@@ -9,7 +9,8 @@
     "run_worker_first": ["/api/*", "/painel", "/painel/*"]
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "ansehi-adote", "database_id": "36eba63c-2cd3-4ffb-b4ea-bd098ca54fd0" }
+    { "binding": "DB", "database_name": "ansehi-adote", "database_id": "36eba63c-2cd3-4ffb-b4ea-bd098ca54fd0" },
+    { "binding": "VISITA_DB", "database_name": "ansehi-reservas", "database_id": "097786fa-b753-4727-832a-427579dea874" }
   ],
   "routes": [
     { "pattern": "adote.ansehi.com.br", "custom_domain": true }

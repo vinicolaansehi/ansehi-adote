@@ -9,6 +9,8 @@ export const PLANOS = {
   duo: { nome: 'Duetto', centavos: 349000, uvas: ['cf', 'alv'] },
 };
 export const PARCELAS_MAX = 12;
+// Visita Fundadora incluída em cada plano (doc 02): pessoas por visita e quantidade de visitas.
+export const VISITA = { ess: null, sel: { pessoas: 1, usos: 1 }, res: { pessoas: 2, usos: 1 }, duo: { pessoas: 2, usos: 2 } };
 export const RESERVA_MINUTOS = 20;   // tempo que a videira fica segura durante o pagamento
 export const PIX_MINUTOS = 30;
 export const LINK_HORAS = 24;      // link de venda da equipe segura a videira por 24 horas

@@ -3,7 +3,7 @@
 // Painel da equipe: /painel (senha em PAINEL_SENHA)
 
 import {
-  PLANOS, PARCELAS_MAX, RESERVA_MINUTOS, PIX_MINUTOS, LINK_HORAS, UVA_NOME,
+  PLANOS, VISITA, PARCELAS_MAX, RESERVA_MINUTOS, PIX_MINUTOS, LINK_HORAS, UVA_NOME,
   lerChave, idPlaca, videirasDoPlano, cpfValido, emailValido, whatsappValido, gerarCodigo, reais,
 } from './regras.js';
 import { paginaPainel } from './painel.js';
@@ -12,6 +12,7 @@ import { contextoDoPedido, enviarEvento, salvarContexto, lerContexto } from './m
 const json = (dados, status = 200, extra = {}) =>
   new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
 const erro = (msg, status = 400) => json({ erro: msg }, status);
+const VISITA_URL = 'https://visita.ansehi.com.br';
 const modoTeste = (env) => env.MODO_TESTE === '1' || !env.MP_ACCESS_TOKEN;
 const limpar = (s, max = 120) => String(s ?? '').trim().slice(0, max);
 
@@ -129,7 +130,8 @@ async function statusPedido(codigo, env) {
   const r = await buscar(env, limpar(codigo, 20));
   if (!r) return erro('Pedido não encontrado.', 404);
   const expirado = r.status === 'pendente' && r.expira_em <= Date.now();
-  return json({ codigo: r.codigo, status: expirado ? 'expirado' : r.status, plano: r.plano, total: r.valor_centavos },
+  return json({ codigo: r.codigo, status: expirado ? 'expirado' : r.status, plano: r.plano, total: r.valor_centavos,
+    visita: r.status === 'paga' && r.cupom_visita ? { link: `${VISITA_URL}/?cupom=${r.cupom_visita}`, ...VISITA[r.plano] } : null },
     200, { 'cache-control': 'no-store' });
 }
 
@@ -155,10 +157,25 @@ async function marcarPago(env, ctx, codigo, pagamentoId) {
     await env.DB.prepare('UPDATE pedidos SET obs = ? WHERE codigo = ?')
       .bind(`ATENÇÃO: pago depois do prazo e a videira ${conflitos.join(' e ')} já tinha outro dono. Combinar outra com o cliente.`, codigo).run();
   }
+  await criarCortesia(env, ped);
   const final = await buscar(env, codigo);
   ctx.waitUntil(aoConfirmar(env, final));
   if (pagamentoId !== 'teste') ctx.waitUntil(lerContexto(env, codigo).then((m) => enviarEvento(env, 'Purchase', evento(final), m)));
   return true;
+}
+
+// Cortesia da Visita Fundadora: cupom de 100% gravado no banco do site de visitas (VISITA_DB), válido por 1 ano.
+async function criarCortesia(env, ped) {
+  const v = VISITA[ped.plano];
+  if (!v || !env.VISITA_DB || ped.cupom_visita) return;
+  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const cod = 'PAD-' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => alfabeto[b % alfabeto.length]).join('');
+  const ate = new Date(Date.now() + 366 * 864e5).toISOString().slice(0, 10);
+  try {
+    await env.VISITA_DB.prepare(`INSERT INTO cupons (codigo, origem, referencia, titulo, pessoas, usos_max, valido_ate, criado_em) VALUES (?, 'adote', ?, ?, ?, ?, ?, ?)`)
+      .bind(cod, ped.codigo, `Padrinho ${PLANOS[ped.plano].nome}`, v.pessoas, v.usos, ate, Date.now()).run();
+    await env.DB.prepare('UPDATE pedidos SET cupom_visita = ? WHERE codigo = ?').bind(cod, ped.codigo).run();
+  } catch (e) { console.error('cortesia', e); }
 }
 
 async function aprovarTeste(req, env, ctx) {
@@ -297,7 +314,7 @@ async function aoConfirmar(env, r) {
       body: JSON.stringify({ from: env.EMAIL_REMETENTE, to: para, subject: assunto, html }),
     });
     tarefas.push(enviar([r.email], `Bem-vindo ao Adote uma Videira ANSEHI`,
-      `<p>Olá, ${esc(r.nome.split(' ')[0])}!</p><p>Sua adoção no plano <b>${plano}</b> está confirmada.</p><p>${vids}</p><p>${r.alv ? 'Placas' : 'Nome na placa'}: <b>${esc(r.placa_nome)}</b>${r.alv ? ` (Cabernet Franc) e <b>${esc(r.placa2_nome || '')}</b> (Alvarinho)` : ''}</p><p>Código do pedido: <b>${r.codigo}</b><br>Valor: ${reais(r.valor_centavos)}</p><p>A equipe vai falar com você pelo WhatsApp para combinar a instalação da placa e o calendário de benefícios. Dúvidas: (31) 99832-2656.</p><p>ANSEHI</p>`));
+      `<p>Olá, ${esc(r.nome.split(' ')[0])}!</p><p>Sua adoção no plano <b>${plano}</b> está confirmada.</p><p>${vids}</p><p>${r.alv ? 'Placas' : 'Nome na placa'}: <b>${esc(r.placa_nome)}</b>${r.alv ? ` (Cabernet Franc) e <b>${esc(r.placa2_nome || '')}</b> (Alvarinho)` : ''}</p><p>Código do pedido: <b>${r.codigo}</b><br>Valor: ${reais(r.valor_centavos)}</p>${r.cupom_visita ? `<p><b>Sua Visita Fundadora já está liberada</b> (${VISITA[r.plano].usos > 1 ? VISITA[r.plano].usos + ' visitas' : '1 visita'}, para ${VISITA[r.plano].pessoas > 1 ? 'você e acompanhante' : '1 pessoa'}). Agende direto pelo site, sem pagar nada: <a href="${VISITA_URL}/?cupom=${r.cupom_visita}">${VISITA_URL}/?cupom=${r.cupom_visita}</a></p>` : ''}<p>A equipe vai falar com você pelo WhatsApp para combinar a instalação da placa e o calendário de benefícios. Dúvidas: (31) 99832-2656.</p><p>ANSEHI</p>`));
     if (env.EMAIL_EQUIPE) {
       tarefas.push(enviar(env.EMAIL_EQUIPE.split(',').map((s) => s.trim()), `Nova adoção ${r.codigo}: ${plano}`,
         `<p><b>${esc(r.nome)}</b> · WhatsApp ${r.whatsapp} · ${esc(r.email)}</p><p>${vids}</p><p>Placa CF: ${esc(r.placa_nome)} · ${esc(r.placa_frase || '')}</p>${r.alv ? `<p>Placa Alvarinho: ${esc(r.placa2_nome || '')} · ${esc(r.placa2_frase || '')}</p>` : ''}<p>${r.presente ? 'Presente. Mensagem: ' + esc(r.mensagem || '') : 'Para a própria pessoa'}</p><p>${reais(r.valor_centavos)} · ${r.forma} ${r.parcelas || ''}x</p>${r.obs ? `<p><b>${esc(r.obs)}</b></p>` : ''}`));
