@@ -587,7 +587,7 @@ async function telaEquipe(el) {
   const d = await api('equipe');
   el.innerHTML = `<div class="card"><h3 style="font-size:17px">Convidar pessoa</h3>
       <div class="g2"><div><label>Nome</label><input id="cvN"></div><div><label>Perfil</label><select id="cvP">${Object.entries(CFG.perfis).map(([k, n]) => `<option value="${k}" ${k === 'vendas' ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-      <p class="mini">Sócio: tudo. Operação: lança, faz check-in, edita padrinhos e cashback. Vendas: lança vendas.</p>
+      <p class="mini">Sócio: tudo. Operação: lança, faz check-in, edita padrinhos e cashback, muda datas da visita, vê histórico e planilha. Vendas: lança vendas.</p>
       <button class="btn" id="cvB">Gerar link de acesso</button><div id="cvL"></div></div>
     <div class="card">${d.equipe.map((p) => `<div class="linha"><div><div class="t">${esc(p.nome)}</div><div class="s">${esc(p.email || 'ainda não criou o acesso')}</div>${p.ativo ? '' : '<span class="tag canc">sem acesso</span>'}</div>
       <div class="v"><select data-perf="${p.id}" style="width:auto;padding:6px">${Object.entries(CFG.perfis).map(([k, n]) => `<option value="${k}" ${p.perfil === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
