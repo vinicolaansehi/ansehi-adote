@@ -230,7 +230,7 @@ async function telaInicio(el, mesArg) {
   const origens = Object.entries(d.origens).sort((a, b) => b[1].valor - a[1].valor);
   const totalV = d.visita.valor + d.adote.valor;
   const cores = ['#421400', '#7F081E', '#CEB887', '#8a6a3a', '#DBDF71', '#b9a37a'];
-  el.innerHTML = `${cardInstalar()}
+  el.innerHTML = `${cardInstalar()}<div id="cAvI"></div>
     <div class="tit"><a class="btn sec peq" href="#inicio/${ant}">‹</a><h2>${nomeMes}</h2><a class="btn sec peq" href="#inicio/${prox}">›</a></div>
     <div class="kpis">
       <div class="kpi"><small>Vendido no mês</small><b>${brl(totalV)}</b><i>${d.visita.vendas + d.adote.vendas} vendas</i></div>
@@ -250,6 +250,7 @@ async function telaInicio(el, mesArg) {
     <div class="card"><h3 style="font-size:17px">Últimas vendas do mês</h3>
       ${d.ultimas.length ? d.ultimas.map((v) => `<div class="linha"><div><div class="t">${esc(v.nome)}</div><div class="s">${v.produto === 'visita' ? 'Visita' : 'Adote'} · ${esc(v.detalhe || '')} · ${quando(v.em)}</div>${tagOrigem(v.origem)}</div><div class="v">${brl(v.valor)}</div></div>`).join('') : '<p class="vazio">Sem vendas.</p>'}
     </div>`;
+  cardAvisos($('#cAvI'), true);
   const ci = $('#cInst');
   if (ci) {
     $('#fInst').onclick = () => { localStorage.setItem('painel_instalar_fechado', '1'); ci.remove(); };
@@ -564,6 +565,56 @@ function formAdote() {
   });
 }
 
+
+// ---------- Avisos de venda no celular ----------
+
+const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+async function estadoAvisos() {
+  if (!CFG.pode.avisos) return 'sem-perfil';
+  if (ehIOS() && !instalado()) return 'instalar';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'sem-suporte';
+  if (Notification.permission === 'denied') return 'negado';
+  const reg = await navigator.serviceWorker.ready;
+  return (await reg.pushManager.getSubscription()) ? 'ativo' : 'inativo';
+}
+async function ativarAvisos() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('O celular não deu permissão para avisos.');
+  const reg = await navigator.serviceWorker.ready;
+  const { chave } = await api('avisos/chave');
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(chave.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (chave.length % 4)) % 4)), (c) => c.charCodeAt(0)) });
+  await api('avisos', { method: 'POST', body: sub.toJSON() });
+}
+async function desativarAvisos() {
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (sub) { await api('avisos/sair', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
+}
+async function cardAvisos(alvo, compacto) {
+  const st = await estadoAvisos().catch(() => 'sem-suporte');
+  if (st === 'sem-perfil' || (compacto && (st === 'ativo' || localStorage.getItem('painel_avisos_fechado')))) { alvo.innerHTML = ''; return; }
+  const txt = {
+    instalar: 'Para receber aviso de cada venda no iPhone, primeiro instale o painel na Tela de Início (Compartilhar › Adicionar à Tela de Início) e abra por lá.',
+    'sem-suporte': 'Este navegador não recebe avisos. No iPhone, use o painel instalado na Tela de Início (iOS 16.4 ou mais novo).',
+    negado: 'Os avisos estão bloqueados neste aparelho. Libere em Ajustes › Notificações › Painel ANSEHI.',
+    inativo: 'Receba no celular um aviso a cada venda da Visita e do Adote, no site ou lançada pela equipe.',
+    ativo: 'Avisos de venda ativos neste aparelho.',
+  }[st];
+  alvo.innerHTML = `<div class="card"><div class="tit" style="margin:0 0 6px"><h3 style="font-size:17px">Avisos de venda</h3>${compacto ? '<button class="x" style="background:none;border:0;font-size:20px;color:var(--mute)" data-fechar>×</button>' : ''}</div><p style="margin:0 0 10px">${txt}</p>
+    ${st === 'inativo' ? '<button class="btn" data-av="on">Ativar avisos</button>' : ''}${st === 'ativo' ? '<button class="btn sec peq" data-av="teste">Mandar aviso de teste</button> <button class="btn perigo peq" data-av="off">Desativar</button>' : ''}</div>`;
+  const f = alvo.querySelector('[data-fechar]'); if (f) f.onclick = () => { localStorage.setItem('painel_avisos_fechado', '1'); alvo.innerHTML = ''; };
+  alvo.querySelectorAll('[data-av]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try {
+      if (b.dataset.av === 'on') { await ativarAvisos(); toast('Avisos ativados.'); }
+      else if (b.dataset.av === 'off') { await desativarAvisos(); toast('Avisos desativados.'); }
+      else { await api('avisos/teste', { method: 'POST' }); toast('Aviso enviado. Deve chegar em segundos.'); }
+      cardAvisos(alvo, compacto);
+    } catch (e) { toast(e.message); b.disabled = false; }
+  }));
+}
+
 // ---------- Mais: equipe, exportar, histórico ----------
 
 function telaMais(el) {
@@ -575,6 +626,8 @@ function telaMais(el) {
     ${CFG.pode.historico ? '<a class="linha" href="#historico" style="text-decoration:none;color:inherit"><div class="t">Histórico de alterações</div><div>›</div></a>' : ''}
     <div class="linha"><div><div class="t">${esc(EU.nome)}</div><div class="s">${esc(EU.email || '')} · ${esc(CFG.perfis[EU.perfil])}</div></div><button class="btn sec peq" id="bSair">Sair</button></div></div>`;
   $('#bSair').onclick = async () => { await api('sair', { method: 'POST' }); EU = null; telaEntrar(); };
+  el.insertAdjacentHTML('beforeend', '<div id="cAv"></div>');
+  cardAvisos($('#cAv'), false);
 }
 
 const campoCopiar = (txt) => `<div class="copiar"><input readonly value="${esc(txt)}"><button type="button" class="btn peq" data-copiar="${esc(txt)}">Copiar</button></div>`;

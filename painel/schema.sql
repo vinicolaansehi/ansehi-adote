@@ -82,3 +82,18 @@ CREATE TABLE IF NOT EXISTS config (
   chave TEXT PRIMARY KEY,
   valor TEXT NOT NULL
 );
+
+-- Aparelhos que recebem aviso de venda (Web Push).
+CREATE TABLE IF NOT EXISTS push_inscricoes (
+  endpoint TEXT PRIMARY KEY,
+  usuario_id INTEGER NOT NULL,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  criado_em INTEGER NOT NULL
+);
+
+-- Vendas que já viraram aviso (não avisa duas vezes).
+CREATE TABLE IF NOT EXISTS avisos_enviados (
+  codigo TEXT PRIMARY KEY,
+  em INTEGER NOT NULL
+);

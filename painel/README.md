@@ -5,7 +5,7 @@ Painel da equipe em painel.ansehi.com.br: Visita Fundadora e Adote uma Videira n
 - `src/index.js`: servidor (Cloudflare Worker `ansehi-painel`). Lê e grava direto nos bancos dos dois sites e guarda equipe, histórico, padrinhos e cashback no banco próprio.
 - `public/index.html`: o app (uma página). `public/sw.js` + `manifest.webmanifest` deixam instalar na tela de início.
 - Bancos (D1): `ansehi-painel` (DB), `ansehi-reservas` (VISITA), `ansehi-adote` (ADOTE). Estrutura do painel em `schema.sql`; carga inicial em `seed.sql` (já aplicada em 10/12/2026, não rode de novo).
-- A cada 10 minutos (cron) o painel traz os pedidos pagos do site do Adote como padrinhos e lança o cashback automático.
+- A cada minuto (cron) o painel traz os pedidos pagos do site do Adote como padrinhos e lança o cashback automático.
 
 ## Acesso
 

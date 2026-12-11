@@ -17,6 +17,7 @@ export const PODE = {
   datas: ['socio', 'operacao'],
   historico: ['socio', 'operacao'],
   exportar: ['socio', 'operacao'],
+  avisos: ['socio', 'operacao'],   // aviso de venda no celular (decisão do Gustavo, 11/12/2026)
   videira: ['socio'],
   equipe: ['socio'],
   checkin: ['socio', 'operacao'],

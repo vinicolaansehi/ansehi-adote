@@ -16,7 +16,7 @@
   "routes": [
     { "pattern": "painel.ansehi.com.br", "custom_domain": true }
   ],
-  "triggers": { "crons": ["*/10 * * * *"] },
+  "triggers": { "crons": ["* * * * *"] },
   "vars": {
     "VISITA_INICIO": "2027-01-02",
     "VISITA_DIAS_SEMANA": "6"

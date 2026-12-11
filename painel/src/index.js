@@ -1,12 +1,13 @@
 // Painel ANSEHI (painel.ansehi.com.br): Visita Fundadora + Adote uma Videira num lugar só.
 // Bancos: DB = ansehi-painel (equipe, histórico, padrinhos, cashback), VISITA = ansehi-reservas, ADOTE = ansehi-adote.
-// A cada 10 minutos (cron) o painel traz os padrinhos novos do site do Adote e lança o cashback das compras pagas.
+// A cada minuto (cron) o painel traz os padrinhos novos do site do Adote e lança o cashback das compras pagas.
 
 import {
   PLANOS, VISITA as VISITA_PLANO, BANCADAS, qtd, lerChave, idPlaca, videirasDoPlano, cpfValido,
   TURMAS, CAPACIDADE, CASHBACK_PCT, PERFIS, PODE, CANAIS, EMBLEMAS_CAMPO,
   hojeISO, limitesMes, gerarCodigoVisita, gerarCodigoAdote, chaveDe, cashbackDe,
 } from './regras.js';
+import { chavesVapid, avisar } from './push.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -43,7 +44,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(sincronizar(env));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env)]));
   },
 };
 
@@ -84,6 +85,10 @@ async function api(req, env, ctx, url, u) {
   if (p === '/api/equipe' && m === 'POST') return await convidar(env, u, await corpo(), url);
   x = p.match(/^\/api\/equipe\/(\d+)(\/convite)?$/);
   if (x && m === 'POST') return x[2] ? await novoConvite(env, u, Number(x[1]), url) : await mudarPessoa(env, u, Number(x[1]), await corpo());
+  if (p === '/api/avisos/chave' && m === 'GET') return json({ chave: (await chavesVapid(env)).publica });
+  if (p === '/api/avisos' && m === 'POST') return await inscrever(env, u, await corpo());
+  if (p === '/api/avisos/sair' && m === 'POST') return await desinscrever(env, u, await corpo());
+  if (p === '/api/avisos/teste' && m === 'POST') return await avisoTeste(env, u);
   if (p === '/api/historico' && m === 'GET') return await listarHistorico(env, u);
   if (p === '/api/exportar' && m === 'GET') return await linksExportar(env, u, url);
   return erro('Rota não encontrada', 404);
@@ -695,4 +700,56 @@ async function exportar(env, url) {
       ...results.map((r) => [dataBR(r.em), r.nome, r.cpf, r.tipo, (r.valor_centavos / 100).toFixed(2).replace('.', ','), r.base_centavos ? (r.base_centavos / 100).toFixed(2).replace('.', ',') : '', r.pct, r.fonte, r.ref, r.obs, r.usuario])];
   } else return new Response('Não encontrado', { status: 404 });
   return new Response(csv(linhas), { headers: { 'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+// ---------- Avisos de venda no celular ----------
+
+async function inscrever(env, u, b) {
+  if (!pode(u, 'avisos')) return erro('Seu perfil não recebe avisos de venda.', 403);
+  const endpoint = limpar(b.endpoint, 1000), p256dh = limpar(b.keys?.p256dh, 200), auth = limpar(b.keys?.auth, 100);
+  if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return erro('Inscrição inválida.');
+  await env.DB.prepare(`INSERT INTO push_inscricoes (endpoint, usuario_id, p256dh, auth, criado_em) VALUES (?,?,?,?,?)
+    ON CONFLICT(endpoint) DO UPDATE SET usuario_id = excluded.usuario_id, p256dh = excluded.p256dh, auth = excluded.auth`).bind(endpoint, u.id, p256dh, auth, Date.now()).run();
+  await registrar(env, u, 'ativou avisos de venda no celular');
+  return json({ ok: true });
+}
+
+async function desinscrever(env, u, b) {
+  await env.DB.prepare('DELETE FROM push_inscricoes WHERE endpoint = ? AND usuario_id = ?').bind(limpar(b.endpoint, 1000), u.id).run();
+  return json({ ok: true });
+}
+
+async function avisoTeste(env, u) {
+  const { results } = await env.DB.prepare('SELECT * FROM push_inscricoes WHERE usuario_id = ?').bind(u.id).all();
+  if (!results.length) return erro('Este aparelho ainda não está com os avisos ativos.');
+  await avisar(env, [u.perfil], { titulo: 'Avisos de venda ativos', corpo: 'É assim que cada nova venda vai chegar no seu celular.', url: '/#inicio' }, u.id);
+  return json({ ok: true });
+}
+
+const reaisTxt = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+// Roda a cada minuto: avisa as vendas pagas (site e equipe) que ainda não viraram aviso.
+async function avisarVendas(env) {
+  const agora = Date.now();
+  let desde = Number(await config(env, 'avisos_desde', '0'));
+  if (!desde) {
+    await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('avisos_desde', ?)").bind(String(agora)).run();
+    return;
+  }
+  const [vis, ado] = await Promise.all([
+    env.VISITA.prepare(`SELECT codigo, data, turma, nome, pessoas, valor_centavos, forma, origem, atualizado_em FROM reservas WHERE status = 'paga' AND atualizado_em > ? ORDER BY atualizado_em LIMIT 50`).bind(desde - 120e3).all(),
+    env.ADOTE.prepare(`SELECT codigo, plano, nome, valor_centavos, forma, parcelas, origem, atualizado_em FROM pedidos WHERE status = 'paga' AND atualizado_em > ? ORDER BY atualizado_em LIMIT 50`).bind(desde - 120e3).all(),
+  ]);
+  const vendas = [
+    ...vis.results.map((r) => ({ codigo: r.codigo, em: r.atualizado_em, titulo: r.valor_centavos ? `Nova Visita Fundadora · ${reaisTxt(r.valor_centavos)}` : 'Nova Visita Fundadora · cortesia',
+      corpo: `${r.nome} · ${r.data.split('-').reverse().slice(0, 2).join('/')} ${TURMAS[r.turma]} · ${r.pessoas} pessoa(s) · ${rotuloOrigem(r.origem)}`, url: '/#visita' })),
+    ...ado.results.map((r) => ({ codigo: r.codigo, em: r.atualizado_em, titulo: `Nova adoção · ${reaisTxt(r.valor_centavos)}`,
+      corpo: `${r.nome} · ${PLANOS[r.plano]?.nome || ''}${r.parcelas > 1 ? ` · ${r.parcelas}x` : ''} · ${rotuloOrigem(r.origem)}`, url: '/#adote' })),
+  ];
+  for (const v of vendas) {
+    const r = await env.DB.prepare('INSERT OR IGNORE INTO avisos_enviados (codigo, em) VALUES (?, ?)').bind(v.codigo, agora).run();
+    if (r.meta.changes) await avisar(env, PODE.avisos, { titulo: v.titulo, corpo: v.corpo, url: v.url, tag: v.codigo });
+    if (v.em > desde) desde = v.em;
+  }
+  await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('avisos_desde', ?)").bind(String(desde)).run();
 }
