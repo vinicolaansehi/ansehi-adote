@@ -113,7 +113,18 @@ const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const quando = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const hoje = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
 const semana = (iso) => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(iso + 'T12:00:00').getDay()];
-const fone = (w) => (w ? `<a href="https://wa.me/${w.length <= 11 ? '55' + w : w}" target="_blank" rel="noopener">${esc(w)}</a>` : '');
+const waNum = (w) => (w.length <= 11 ? '55' + w : w);
+const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+const diaLongo = (iso) => `${['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][new Date(iso + 'T12:00:00').getDay()]}, ${dataBR(iso).slice(0, 5)}`;
+// Mensagem pronta para confirmar a Visita Fundadora. Se a pessoa tem mais de uma reserva, junta todas.
+function msgConfirmar(r, todas) {
+  const minhas = todas.filter((x) => x.whatsapp === r.whatsapp && x.status === 'paga');
+  const lista = (minhas.length ? minhas : [r]).map((x) => `${diaLongo(x.data)} às ${CFG.turmas[x.turma]}, para ${x.pessoas} pessoa${x.pessoas > 1 ? 's' : ''}`);
+  const quando = lista.length > 1 ? `as suas reservas da Visita Fundadora: ${lista.slice(0, -1).join('; ')} e ${lista[lista.length - 1]}` : `a sua reserva da Visita Fundadora para ${lista[0]}`;
+  return `Olá, ${primeiroNome(r.nome)}! Aqui é ${primeiroNome(EU.nome)}, da Vinícola ANSEHI. Estamos confirmando ${quando}. Qualquer dúvida, é só responder por aqui. Até lá!`;
+}
+const botaoWa = (w, msg) => (w ? `<a class="btn sec peq" style="display:inline-block;margin-top:6px;text-decoration:none" href="https://wa.me/${waNum(w)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp: confirmar</a>` : '');
+const fone = (w) => (w ? `<a href="https://wa.me/${waNum(w)}" target="_blank" rel="noopener">${esc(w)}</a>` : '');
 const cpfFmt = (c) => (c && c.length === 11 ? `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}` : c || '');
 const tagOrigem = (o) => `<span class="tag ${o === 'Site' ? 'site' : 'eq'}">${esc(o)}</span>`;
 const tagStatus = (s) => (s === 'cancelada' ? '<span class="tag canc">cancelada</span>' : s === 'pendente' ? '<span class="tag pend">aguardando pagamento</span>' : '');
@@ -281,7 +292,8 @@ async function telaVisita(el) {
         ${rs.map((r) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
           <div class="s">${r.adultos} adulto(s)${r.jovens ? `, ${r.jovens} de 6 a 17` : ''}${r.criancas ? `, ${r.criancas} até 5` : ''} · ${fone(r.whatsapp)} · ${esc(r.codigo)}</div>
           ${tagOrigem(r.origem_rotulo)}${r.lancado_por && r.lancado_por !== r.origem_rotulo ? `<span class="tag">${esc(r.lancado_por)}</span>` : ''}${r.canal ? `<span class="tag">${esc(r.canal)}</span>` : ''}${tagStatus(r.status)}${r.checkin ? '<span class="tag ok">chegou</span>' : ''}
-          ${r.obs ? `<div class="mini">${esc(r.obs)}</div>` : ''}</div>
+          ${r.obs ? `<div class="mini">${esc(r.obs)}</div>` : ''}
+          ${r.status === 'paga' ? botaoWa(r.whatsapp, msgConfirmar(r, d.reservas)) : ''}</div>
           <div class="v"><div>${r.valor_centavos ? brl(r.valor_centavos) : 'cortesia'}</div><div class="mini">${esc(r.forma || '')}</div>
           ${r.status === 'paga' && CFG.pode.checkin ? `<button class="btn ${r.checkin ? 'sec' : ''} peq" data-chk="${r.codigo}" data-des="${r.checkin ? 1 : ''}" style="margin-top:6px">${r.checkin ? 'Desfazer' : 'Check-in'}</button>` : ''}
           ${r.status !== 'cancelada' && CFG.pode.cancelar ? `<br><button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`).join('')}</div>`;
