@@ -24,7 +24,7 @@ Mais › Planilha e exportação mostra fórmulas `=IMPORTDATA(...)` para colar 
 
 ## Publicar
 
-Cloudflare Workers Builds, projeto `ansehi-painel`, repositório `ansehi-adote`, pasta raiz `painel`. Cada push na main publica.
+Cloudflare Workers Builds, projeto `ansehi-painel`, repositório `ansehi-adote`, diretório raiz `/painel` (sem ele a Cloudflare publica o site do Adote no lugar do painel). Cada push na main publica.
 
 ## Testes
 
