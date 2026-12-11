@@ -220,7 +220,7 @@ async function mudarPessoa(env, u, id, b) {
   return json({ ok: true });
 }
 async function listarHistorico(env, u) {
-  if (!pode(u, 'equipe')) return erro('Só sócios.', 403);
+  if (!pode(u, 'historico')) return erro('Só sócios e operação.', 403);
   const { results } = await env.DB.prepare('SELECT * FROM historico ORDER BY id DESC LIMIT 200').all();
   return json({ historico: results });
 }
@@ -361,7 +361,7 @@ async function listarDatas(env) {
 }
 
 async function salvarData(env, u, b) {
-  if (!pode(u, 'datas')) return erro('Só sócios mudam datas.', 403);
+  if (!pode(u, 'datas')) return erro('Seu perfil não muda datas.', 403);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.data || '')) return erro('Data inválida.');
   const cap = Math.min(200, Math.max(1, Number(b.capacidade) || CAPACIDADE));
   await env.VISITA.prepare('INSERT INTO datas (data, aberta, capacidade) VALUES (?,?,?) ON CONFLICT(data) DO UPDATE SET aberta = excluded.aberta, capacidade = excluded.capacidade')
@@ -653,7 +653,7 @@ async function chaveExportar(env) {
 }
 
 async function linksExportar(env, u, url) {
-  if (!pode(u, 'equipe')) return erro('Só sócios.', 403);
+  if (!pode(u, 'exportar')) return erro('Só sócios e operação.', 403);
   const k = await chaveExportar(env);
   return json(Object.fromEntries(['padrinhos', 'adocoes', 'visitas', 'cashback'].map((t) => [t, `${url.origin}/exportar/${t}.csv?chave=${k}`])));
 }

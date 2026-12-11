@@ -14,7 +14,9 @@ export const PERFIS = { socio: 'Sócio', operacao: 'Operação', vendas: 'Vendas
 // O que cada perfil pode fazer além de ver e lançar venda.
 export const PODE = {
   cancelar: ['socio'],
-  datas: ['socio'],
+  datas: ['socio', 'operacao'],
+  historico: ['socio', 'operacao'],
+  exportar: ['socio', 'operacao'],
   videira: ['socio'],
   equipe: ['socio'],
   checkin: ['socio', 'operacao'],

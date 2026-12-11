@@ -571,8 +571,8 @@ function telaMais(el) {
   el.innerHTML = `<div class="card">
     ${CFG.pode.equipe ? '<a class="linha" href="#equipe" style="text-decoration:none;color:inherit"><div class="t">Equipe e acessos</div><div>›</div></a>' : ''}
     ${CFG.pode.datas ? '<a class="linha" href="#datas" style="text-decoration:none;color:inherit"><div class="t">Datas e vagas da Visita</div><div>›</div></a>' : ''}
-    ${CFG.pode.equipe ? '<a class="linha" href="#exportar" style="text-decoration:none;color:inherit"><div class="t">Planilha e exportação</div><div>›</div></a>' : ''}
-    ${CFG.pode.equipe ? '<a class="linha" href="#historico" style="text-decoration:none;color:inherit"><div class="t">Histórico de alterações</div><div>›</div></a>' : ''}
+    ${CFG.pode.exportar ? '<a class="linha" href="#exportar" style="text-decoration:none;color:inherit"><div class="t">Planilha e exportação</div><div>›</div></a>' : ''}
+    ${CFG.pode.historico ? '<a class="linha" href="#historico" style="text-decoration:none;color:inherit"><div class="t">Histórico de alterações</div><div>›</div></a>' : ''}
     <div class="linha"><div><div class="t">${esc(EU.nome)}</div><div class="s">${esc(EU.email || '')} · ${esc(CFG.perfis[EU.perfil])}</div></div><button class="btn sec peq" id="bSair">Sair</button></div></div>`;
   $('#bSair').onclick = async () => { await api('sair', { method: 'POST' }); EU = null; telaEntrar(); };
 }
