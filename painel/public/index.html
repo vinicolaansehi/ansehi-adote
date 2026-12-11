@@ -79,7 +79,7 @@ textarea{min-height:70px}
 .folha .x{border:0;background:#efe6d4;border-radius:999px;width:34px;height:34px;font-size:18px}
 .entrar{min-height:100vh;display:grid;place-items:center;background:var(--bean);padding:24px}
 .entrar .caixa{background:var(--paper);border-radius:20px;padding:24px;width:100%;max-width:380px}
-.entrar img{display:block;width:150px;margin:0 auto 14px}
+.entrar .logo{display:block;width:170px;margin:0 auto 22px}
 .barras{display:flex;height:10px;border-radius:999px;overflow:hidden;background:#efe6d4;margin:6px 0 2px}
 .barras span{display:block;height:100%}
 .vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin-top:8px}
@@ -136,15 +136,15 @@ function toast(msg) {
 // ---------- Entrar e convite ----------
 
 function telaEntrar(aviso = '') {
-  $('#app').innerHTML = `<div class="entrar"><form class="caixa" id="fEntrar">
-    <img src="/img/logo.png" alt="ANSEHI Vinícola" style="filter:brightness(.25)">
+  $('#app').innerHTML = `<div class="entrar"><div style="width:100%;max-width:380px"><img class="logo" src="/img/logo.png" alt="ANSEHI Vinícola"><form class="caixa" id="fEntrar">
+    
     <h2 style="text-align:center;font-size:22px;margin-bottom:6px">Painel da equipe</h2>
     ${aviso ? `<div class="aviso">${esc(aviso)}</div>` : ''}
     <label>E-mail</label><input name="email" type="email" autocomplete="username" required>
     <label>Senha</label><input name="senha" type="password" autocomplete="current-password" required>
     <div id="eEntrar"></div>
     <button class="btn" style="width:100%;margin-top:16px">Entrar</button>
-    <p class="mini" style="text-align:center;margin-top:14px">Ainda não tem acesso? Peça o link a um sócio.</p></form></div>`;
+    <p class="mini" style="text-align:center;margin-top:14px">Ainda não tem acesso? Peça o link a um sócio.</p></form></div></div>`;
   $('#fEntrar').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -156,14 +156,14 @@ function telaEntrar(aviso = '') {
 async function telaConvite(token) {
   let c;
   try { c = await api('convite/' + token); } catch (e) { history.replaceState(null, '', '/'); return telaEntrar(e.message); }
-  $('#app').innerHTML = `<div class="entrar"><form class="caixa" id="fConv">
-    <img src="/img/logo.png" alt="ANSEHI Vinícola" style="filter:brightness(.25)">
+  $('#app').innerHTML = `<div class="entrar"><div style="width:100%;max-width:380px"><img class="logo" src="/img/logo.png" alt="ANSEHI Vinícola"><form class="caixa" id="fConv">
+    
     <h2 style="text-align:center;font-size:22px">Olá, ${esc(c.nome)}!</h2>
     <p style="text-align:center;color:var(--mute);margin:6px 0 4px">Crie seu acesso ao painel da ANSEHI. Perfil: <b>${esc(c.perfil)}</b>.</p>
     <label>Seu e-mail</label><input name="email" type="email" autocomplete="username" value="${esc(c.email)}" required>
     <label>Crie uma senha (mínimo 8 caracteres)</label><input name="senha" type="password" autocomplete="new-password" minlength="8" required>
     <div id="eConv"></div>
-    <button class="btn" style="width:100%;margin-top:16px">Criar acesso</button></form></div>`;
+    <button class="btn" style="width:100%;margin-top:16px">Criar acesso</button></form></div></div>`;
   $('#fConv').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
