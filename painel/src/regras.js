@@ -67,3 +67,17 @@ export function chaveDe(txt, uva = 'cf') {
 export function cashbackDe(base, pct) {
   return Math.round((base * pct) / 100);
 }
+
+// Canal de uma venda feita no site, lido do link de chegada guardado em meta_ctx.
+export function canalDoSite(dados) {
+  if (!dados) return 'Sem dado de origem';
+  let p;
+  try { p = new URL(dados.url || '').searchParams; } catch { p = new URLSearchParams(); }
+  const src = (p.get('utm_source') || '').toLowerCase(), med = (p.get('utm_medium') || '').toLowerCase();
+  const cont = (p.get('utm_content') || '').toLowerCase();
+  if (/(paid|cpc|ads?|anuncio)/.test(med) || ['meta', 'facebook_ads', 'fb_ads', 'meta_ads'].includes(src)) return 'Anúncio Meta';
+  if (cont === 'link_in_bio' || (src === 'ig' && med === 'social')) return 'Bio do Instagram';
+  if (src) return src;
+  if (p.get('fbclid') || dados.fbc) return 'Facebook/Instagram sem UTM';
+  return 'Direto ou outro';
+}
