@@ -20,3 +20,14 @@ test('mês no horário de Brasília', () => {
   assert.equal(new Date(ini).toISOString(), '2026-12-01T03:00:00.000Z');
   assert.equal(new Date(fim).toISOString(), '2027-01-01T03:00:00.000Z');
 });
+
+test('canal da venda no site', async () => {
+  const { canalDoSite } = await import('../src/regras.js');
+  const u = (q) => ({ url: `https://visita.ansehi.com.br/?${q}` });
+  assert.equal(canalDoSite(u('utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=x')), 'Bio do Instagram');
+  assert.equal(canalDoSite(u('utm_source=meta&utm_medium=paid&utm_campaign=c')), 'Anúncio Meta');
+  assert.equal(canalDoSite(u('fbclid=abc')), 'Facebook/Instagram sem UTM');
+  assert.equal(canalDoSite(u('utm_source=google')), 'google');
+  assert.equal(canalDoSite({ url: 'https://visita.ansehi.com.br/' }), 'Direto ou outro');
+  assert.equal(canalDoSite(null), 'Sem dado de origem');
+});

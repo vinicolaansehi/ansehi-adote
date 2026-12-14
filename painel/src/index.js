@@ -5,7 +5,7 @@
 import {
   PLANOS, VISITA as VISITA_PLANO, BANCADAS, qtd, lerChave, idPlaca, videirasDoPlano, cpfValido,
   TURMAS, CAPACIDADE, CASHBACK_PCT, PERFIS, PODE, CANAIS, EMBLEMAS_CAMPO,
-  hojeISO, limitesMes, gerarCodigoVisita, gerarCodigoAdote, chaveDe, cashbackDe,
+  hojeISO, limitesMes, gerarCodigoVisita, gerarCodigoAdote, chaveDe, cashbackDe, canalDoSite,
 } from './regras.js';
 import { chavesVapid, avisar } from './push.js';
 
@@ -234,6 +234,21 @@ async function listarHistorico(env, u) {
 
 const rotuloOrigem = (o) => (!o || o === 'site' ? 'Site' : o === 'adote' ? 'Cortesia de padrinho' : o === 'ket' ? 'Ket' : o);
 
+// Canal de chegada das vendas do site (bio, anúncio...), lido de meta_ctx em cada banco.
+async function canaisSite(db, cods) {
+  const m = new Map();
+  for (let i = 0; i < cods.length; i += 90) {
+    const parte = cods.slice(i, i + 90);
+    try {
+      const { results } = await db.prepare(`SELECT codigo, dados FROM meta_ctx WHERE codigo IN (${parte.map(() => '?').join(',')})`).bind(...parte).all();
+      results.forEach((r) => { try { m.set(r.codigo, JSON.parse(r.dados)); } catch {} });
+    } catch { /* banco sem meta_ctx */ }
+  }
+  return (c) => canalDoSite(m.get(c));
+}
+const ehSite = (o) => !o || o === 'site';
+const rotuloCom = (o, canal) => (ehSite(o) ? `Site · ${canal}` : rotuloOrigem(o));
+
 async function inicio(env, url) {
   const mes = /^\d{4}-\d{2}$/.test(url.searchParams.get('mes') || '') ? url.searchParams.get('mes') : hojeISO().slice(0, 7);
   const [ini, fim] = limitesMes(mes);
@@ -244,6 +259,12 @@ async function inicio(env, url) {
     env.VISITA.prepare(`SELECT data, turma, SUM(pessoas) AS pessoas, COUNT(*) AS reservas FROM reservas WHERE status = 'paga' AND data BETWEEN ? AND ? GROUP BY data, turma ORDER BY data, turma`).bind(hoje, ate).all(),
     env.DB.prepare(`SELECT COALESCE(SUM(CASE tipo WHEN 'credito' THEN valor_centavos ELSE -valor_centavos END),0) AS v FROM cashback`).first(),
   ]);
+  const [cv, ca] = await Promise.all([
+    canaisSite(env.VISITA, vis.results.filter((r) => ehSite(r.origem)).map((r) => r.codigo)),
+    canaisSite(env.ADOTE, ado.results.filter((r) => ehSite(r.origem)).map((r) => r.codigo)),
+  ]);
+  vis.results.forEach((r) => { r.origem = rotuloCom(r.origem, cv(r.codigo)); });
+  ado.results.forEach((r) => { r.origem = rotuloCom(r.origem, ca(r.codigo)); });
   const origens = {};
   const somar = (o, v) => { const k = rotuloOrigem(o); origens[k] = origens[k] || { vendas: 0, valor: 0 }; origens[k].vendas++; origens[k].valor += v; };
   vis.results.forEach((r) => somar(r.origem, r.valor_centavos));
@@ -277,7 +298,8 @@ async function listarVisitas(env, url) {
      FROM reservas WHERE data >= ? AND (status IN ('paga','cancelada') OR (status = 'pendente' AND expira_em > ?)) ORDER BY data, turma, criado_em LIMIT 1000`).bind(de, agora).all();
   const cods = results.map((r) => r.codigo);
   const extras = await mapaExtras(env, cods);
-  return json({ de, reservas: results.map((r) => ({ ...r, turma_rotulo: TURMAS[r.turma], origem_rotulo: rotuloOrigem(r.origem), ...extras(r.codigo) })) });
+  const canal = await canaisSite(env.VISITA, results.filter((r) => ehSite(r.origem)).map((r) => r.codigo));
+  return json({ de, reservas: results.map((r) => ({ ...r, turma_rotulo: TURMAS[r.turma], origem_rotulo: rotuloCom(r.origem, canal(r.codigo)), ...extras(r.codigo) })) });
 }
 
 // Canal, quem lançou e check-in de uma lista de códigos.
@@ -385,6 +407,7 @@ async function listarAdocoes(env) {
     `SELECT substr(chave, 1, instr(chave, '|') - 1) AS bancada, CASE WHEN chave LIKE '%|alv|%' THEN 'alv' ELSE 'cf' END AS uva, situacao, COUNT(*) AS n
      FROM videiras WHERE situacao != 'pendente' OR expira_em > ? GROUP BY 1, 2, 3`).bind(Date.now()).all();
   const extras = await mapaExtras(env, results.map((r) => r.codigo));
+  const canal = await canaisSite(env.ADOTE, results.filter((r) => ehSite(r.origem)).map((r) => r.codigo));
   const bancadas = BANCADAS.map((b) => {
     const tot = { cf: 0, alv: 0 };
     for (let f = 1; f <= 3; f++) { tot.cf += qtd(b, f, 'cf'); tot.alv += qtd(b, f, 'alv'); }
@@ -396,7 +419,7 @@ async function listarAdocoes(env) {
     };
   });
   return json({
-    pedidos: results.map((r) => ({ ...r, plano_nome: PLANOS[r.plano]?.nome, cf_id: idPlaca(r.cf), alv_id: r.alv ? idPlaca(r.alv) : '', origem_rotulo: rotuloOrigem(r.origem), ...extras(r.codigo) })),
+    pedidos: results.map((r) => ({ ...r, plano_nome: PLANOS[r.plano]?.nome, cf_id: idPlaca(r.cf), alv_id: r.alv ? idPlaca(r.alv) : '', origem_rotulo: rotuloCom(r.origem, canal(r.codigo)), ...extras(r.codigo) })),
     bancadas,
   });
 }

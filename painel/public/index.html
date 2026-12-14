@@ -126,7 +126,7 @@ function msgConfirmar(r, todas) {
 const botaoWa = (w, msg) => (w ? `<a class="btn sec peq" style="display:inline-block;margin-top:6px;text-decoration:none" href="https://wa.me/${waNum(w)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp: confirmar</a>` : '');
 const fone = (w) => (w ? `<a href="https://wa.me/${waNum(w)}" target="_blank" rel="noopener">${esc(w)}</a>` : '');
 const cpfFmt = (c) => (c && c.length === 11 ? `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}` : c || '');
-const tagOrigem = (o) => `<span class="tag ${o === 'Site' ? 'site' : 'eq'}">${esc(o)}</span>`;
+const tagOrigem = (o) => `<span class="tag ${String(o).startsWith('Site') ? 'site' : 'eq'}">${esc(o)}</span>`;
 const tagStatus = (s) => (s === 'cancelada' ? '<span class="tag canc">cancelada</span>' : s === 'pendente' ? '<span class="tag pend">aguardando pagamento</span>' : '');
 
 let EU = null, CFG = null, rotaAtual = '';
@@ -253,6 +253,7 @@ async function telaInicio(el, mesArg) {
       ${origens.length ? `<div class="barras">${origens.map(([, v], i) => `<span style="width:${totalV ? (v.valor / totalV) * 100 : 100 / origens.length}%;background:${cores[i % cores.length]}"></span>`).join('')}</div>
       ${origens.map(([k, v], i) => `<div class="linha"><div><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${cores[i % cores.length]};margin-right:6px"></span>${esc(k)}</div><div class="v">${brl(v.valor)} <span class="mini">· ${v.vendas}</span></div></div>`).join('')}`
       : '<p class="vazio">Nenhuma venda neste mês ainda.</p>'}
+      <p class="mini" style="margin-top:10px;line-height:1.5">Vendas do site: <b>Anúncio Meta</b> = clique em anúncio com UTM. <b>Bio do Instagram</b> = link da bio. <b>Facebook/Instagram sem UTM</b> = veio da Meta sem marcação (pode ser anúncio sem UTM ou link em story/direct). <b>Direto ou outro</b> = digitou o endereço, WhatsApp ou outro site.</p>
     </div>
     ${Object.keys(d.adote.planos).length ? `<div class="card"><h3 style="font-size:17px">Adoções por plano</h3>${Object.entries(d.adote.planos).map(([k, n]) => `<div class="linha"><div>${esc(CFG.planos[k]?.nome || k)}</div><div class="v">${n}</div></div>`).join('')}</div>` : ''}
     <div class="card"><h3 style="font-size:17px">Visitas dos próximos 7 dias</h3>
