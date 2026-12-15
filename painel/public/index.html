@@ -94,6 +94,9 @@ textarea{min-height:70px}
 .instalar p{margin:0;font-size:14px;flex:1}
 .instalar .btn{background:var(--tan);color:var(--ink)}
 .busca{margin-bottom:10px}
+.filtros{flex-wrap:nowrap;margin-bottom:8px}.filtros select{flex:1;padding:9px 12px}
+.painelFiltros{display:grid;gap:10px}.painelFiltros label{font-size:12px;color:var(--mute);display:grid;gap:4px}.painelFiltros select{color:var(--ink)}
+.resumo{margin:0 0 8px}
 .mini{font-size:12px;color:var(--mute)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{text-align:left;padding:8px 6px;border-top:1px solid var(--line)}
@@ -130,7 +133,61 @@ const tagOrigem = (o) => `<span class="tag ${o === 'Site' ? 'site' : 'eq'}">${es
 const tagStatus = (s) => (s === 'cancelada' ? '<span class="tag canc">cancelada</span>' : s === 'pendente' ? '<span class="tag pend">aguardando pagamento</span>' : '');
 
 let EU = null, CFG = null, rotaAtual = '';
-const estado = { visitaFiltro: 'proximas', adoteFiltro: 'todas', busca: '' };
+const estado = { visitaFiltro: 'proximas', adoteFiltro: 'todas', busca: '', abertos: false,
+  f: { visita: { ord: 'data', periodo: 'tudo', origem: '' }, adote: { ord: 'recentes', periodo: 'tudo', origem: '', plano: '' } } };
+
+// ---------- Filtros e ordenação das vendas ----------
+const ORDENS = {
+  visita: [['data', 'Data da visita mais próxima'], ['recentes', 'Compras mais recentes'], ['antigas', 'Compras mais antigas'], ['maior', 'Maior valor'], ['menor', 'Menor valor'], ['pessoas', 'Mais pessoas']],
+  adote: [['recentes', 'Compras mais recentes'], ['antigas', 'Compras mais antigas'], ['maior', 'Maior valor'], ['menor', 'Menor valor']],
+};
+const PERIODOS = [['tudo', 'Qualquer data'], ['hoje', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['mes', 'Este mês']];
+
+function desdeDoPeriodo(p) {
+  const h = hoje();
+  if (p === 'hoje') return Date.parse(h + 'T00:00:00-03:00');
+  if (p === 'mes') return Date.parse(h.slice(0, 8) + '01T00:00:00-03:00');
+  if (p === '7' || p === '30') return Date.parse(h + 'T00:00:00-03:00') - (Number(p) - 1) * 864e5;
+  return 0;
+}
+
+function aplicarFiltros(tipo, lista) {
+  const f = estado.f[tipo];
+  const desde = desdeDoPeriodo(f.periodo);
+  let l = lista.filter((r) => (!desde || r.criado_em >= desde) && (!f.origem || (r.origem_rotulo || 'Site') === f.origem) && (!f.plano || r.plano === f.plano));
+  const por = {
+    data: (a, b) => (a.data + a.turma).localeCompare(b.data + b.turma) || a.criado_em - b.criado_em,
+    recentes: (a, b) => b.criado_em - a.criado_em,
+    antigas: (a, b) => a.criado_em - b.criado_em,
+    maior: (a, b) => (b.valor_centavos || 0) - (a.valor_centavos || 0) || b.criado_em - a.criado_em,
+    menor: (a, b) => (a.valor_centavos || 0) - (b.valor_centavos || 0) || b.criado_em - a.criado_em,
+    pessoas: (a, b) => b.pessoas - a.pessoas || b.criado_em - a.criado_em,
+  }[f.ord];
+  return por ? [...l].sort(por) : l;
+}
+
+function blocoFiltros(tipo, todos, lista) {
+  const f = estado.f[tipo];
+  const origens = [...new Set(todos.map((r) => r.origem_rotulo || 'Site'))].sort();
+  const planos = tipo === 'adote' ? [...new Map(todos.map((r) => [r.plano, r.plano_nome || r.plano])).entries()] : [];
+  const ativos = (f.periodo !== 'tudo') + !!f.origem + !!f.plano;
+  const pagos = lista.filter((r) => r.status === 'paga');
+  const opt = (pares, v) => pares.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  return `<div class="barra filtros"><select data-ff="ord" aria-label="Ordenar">${opt(ORDENS[tipo], f.ord)}</select>
+      <button class="btn sec peq" id="bFiltros">Filtros${ativos ? ` (${ativos})` : ''}</button></div>
+    ${estado.abertos ? `<div class="card painelFiltros">
+      <label>Data da compra<select data-ff="periodo">${opt(PERIODOS, f.periodo)}</select></label>
+      <label>Origem da venda<select data-ff="origem">${opt([['', 'Todas'], ...origens.map((o) => [o, o])], f.origem)}</select></label>
+      ${tipo === 'adote' ? `<label>Plano<select data-ff="plano">${opt([['', 'Todos'], ...planos], f.plano)}</select></label>` : ''}
+      ${ativos ? '<button class="btn sec peq" id="bLimpar">Limpar filtros</button>' : ''}</div>` : ''}
+    <p class="mini resumo">${lista.length} ${tipo === 'visita' ? 'reserva(s)' : 'pedido(s)'} · ${pagos.length} paga(s) · ${brl(pagos.reduce((s, r) => s + (r.valor_centavos || 0), 0))}${tipo === 'visita' ? ` · ${pagos.reduce((s, r) => s + r.pessoas, 0)} pessoa(s)` : ''}</p>`;
+}
+
+function ligarFiltros(el, tipo, recarregar) {
+  el.querySelectorAll('[data-ff]').forEach((s) => (s.onchange = () => { estado.f[tipo][s.dataset.ff] = s.value; recarregar(); }));
+  const b = $('#bFiltros', el); if (b) b.onclick = () => { estado.abertos = !estado.abertos; recarregar(); };
+  const l = $('#bLimpar', el); if (l) l.onclick = () => { Object.assign(estado.f[tipo], { periodo: 'tudo', origem: '', plano: '' }); recarregar(); };
+}
 
 async function api(caminho, opcoes = {}) {
   const r = await fetch('/api/' + caminho, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opcoes, body: opcoes.body ? JSON.stringify(opcoes.body) : undefined });
@@ -280,26 +337,33 @@ async function telaVisita(el) {
   let lista = d.reservas.filter((r) => !busca || [r.nome, r.codigo, r.cpf, r.whatsapp].join(' ').toLowerCase().includes(busca));
   if (estado.visitaFiltro !== 'todas') lista = lista.filter((r) => r.status !== 'cancelada' || estado.visitaFiltro === 'canceladas');
   if (estado.visitaFiltro === 'canceladas') lista = lista.filter((r) => r.status === 'cancelada');
+  const base = lista;
+  lista = aplicarFiltros('visita', lista);
+  const agrupar = estado.f.visita.ord === 'data';
   const grupos = {};
-  lista.forEach((r) => { const k = r.data + '|' + r.turma; (grupos[k] = grupos[k] || []).push(r); });
-  el.innerHTML = `<div class="barra" style="margin-bottom:10px"><div class="seg">${[['proximas', 'Próximas'], ['canceladas', 'Canceladas'], ['todas', 'Todas']].map(([k, n]) => `<button data-f="${k}" class="${estado.visitaFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      ${CFG.pode.datas ? '<a class="btn sec peq" href="#datas">Datas e vagas</a>' : ''}</div>
-    <input class="busca" id="busca" placeholder="Buscar por nome, código, CPF ou WhatsApp" value="${esc(estado.busca)}">
-    ${Object.keys(grupos).length ? Object.entries(grupos).map(([k, rs]) => {
-      const [data, t] = k.split('|');
-      const ativos = rs.filter((r) => r.status !== 'cancelada');
-      return `<div class="card"><div class="tit" style="margin:0 0 4px"><h3 style="font-size:17px">${semana(data)}, ${dataBR(data)} · ${CFG.turmas[t]}</h3><span class="mini">${ativos.reduce((s, r) => s + r.pessoas, 0)} pessoa(s) · ${ativos.filter((r) => r.checkin).length}/${ativos.length} chegaram</span></div>
-        ${rs.map((r) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
+  if (agrupar) lista.forEach((r) => { const k = r.data + '|' + r.turma; (grupos[k] = grupos[k] || []).push(r); });
+  const linha = (r, comData) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
+          ${comData ? `<div class="s"><b>${semana(r.data)}, ${dataBR(r.data)} · ${CFG.turmas[r.turma]}</b> · comprou ${quando(r.criado_em)}</div>` : ''}
           <div class="s">${r.adultos} adulto(s)${r.jovens ? `, ${r.jovens} de 6 a 17` : ''}${r.criancas ? `, ${r.criancas} até 5` : ''} · ${fone(r.whatsapp)} · ${esc(r.codigo)}</div>
           ${tagOrigem(r.origem_rotulo)}${r.lancado_por && r.lancado_por !== r.origem_rotulo ? `<span class="tag">${esc(r.lancado_por)}</span>` : ''}${r.canal ? `<span class="tag">${esc(r.canal)}</span>` : ''}${tagStatus(r.status)}${r.checkin ? '<span class="tag ok">chegou</span>' : ''}
           ${r.obs ? `<div class="mini">${esc(r.obs)}</div>` : ''}
           ${r.status === 'paga' ? botaoWa(r.whatsapp, msgConfirmar(r, d.reservas)) : ''}</div>
           <div class="v"><div>${r.valor_centavos ? brl(r.valor_centavos) : 'cortesia'}</div><div class="mini">${esc(r.forma || '')}</div>
           ${r.status === 'paga' && CFG.pode.checkin ? `<button class="btn ${r.checkin ? 'sec' : ''} peq" data-chk="${r.codigo}" data-des="${r.checkin ? 1 : ''}" style="margin-top:6px">${r.checkin ? 'Desfazer' : 'Check-in'}</button>` : ''}
-          ${r.status !== 'cancelada' && CFG.pode.cancelar ? `<br><button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`).join('')}</div>`;
-    }).join('') : '<p class="vazio">Nenhuma reserva.</p>'}`;
+          ${r.status !== 'cancelada' && CFG.pode.cancelar ? `<br><button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`;
+  el.innerHTML = `<div class="barra" style="margin-bottom:10px"><div class="seg">${[['proximas', 'Próximas'], ['canceladas', 'Canceladas'], ['todas', 'Todas']].map(([k, n]) => `<button data-f="${k}" class="${estado.visitaFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      ${CFG.pode.datas ? '<a class="btn sec peq" href="#datas">Datas e vagas</a>' : ''}</div>
+    <input class="busca" id="busca" placeholder="Buscar por nome, código, CPF ou WhatsApp" value="${esc(estado.busca)}">
+    ${blocoFiltros('visita', base, lista)}
+    ${!lista.length ? '<p class="vazio">Nenhuma reserva.</p>' : !agrupar ? `<div class="card">${lista.map((r) => linha(r, true)).join('')}</div>` : Object.entries(grupos).map(([k, rs]) => {
+      const [data, t] = k.split('|');
+      const ativos = rs.filter((r) => r.status !== 'cancelada');
+      return `<div class="card"><div class="tit" style="margin:0 0 4px"><h3 style="font-size:17px">${semana(data)}, ${dataBR(data)} · ${CFG.turmas[t]}</h3><span class="mini">${ativos.reduce((s, r) => s + r.pessoas, 0)} pessoa(s) · ${ativos.filter((r) => r.checkin).length}/${ativos.length} chegaram</span></div>
+        ${rs.map((r) => linha(r, false)).join('')}</div>`;
+    }).join('')}`;
   el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { estado.visitaFiltro = b.dataset.f; rotear(); }));
   buscaViva(el, () => telaVisita(el));
+  ligarFiltros(el, 'visita', () => telaVisita(el));
   el.querySelectorAll('[data-chk]').forEach((b) => (b.onclick = async () => { await api(`visita/${b.dataset.chk}/checkin`, { method: 'POST', body: { desfazer: !!b.dataset.des } }); telaVisita(el); }));
   el.querySelectorAll('[data-canc]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`visita/${b.dataset.canc}/cancelar`, { method: 'POST' }); toast('Reserva cancelada. A vaga voltou para a venda.'); telaVisita(el); })));
 }
@@ -338,6 +402,8 @@ async function telaAdote(el) {
   let lista = d.pedidos.filter((r) => !busca || [r.nome, r.codigo, r.cpf, r.whatsapp, r.placa_nome, r.cf_id, r.alv_id].join(' ').toLowerCase().includes(busca));
   if (estado.adoteFiltro === 'pagas') lista = lista.filter((r) => r.status === 'paga');
   if (estado.adoteFiltro === 'canceladas') lista = lista.filter((r) => r.status === 'cancelada');
+  const base = lista;
+  lista = aplicarFiltros('adote', lista);
   const tot = d.bancadas.reduce((s, b) => ({ total: s.total + b.cf.total + b.alv.total, ap: s.ap + b.cf.apadrinhadas + b.alv.apadrinhadas, res: s.res + b.cf.reservadas + b.alv.reservadas }), { total: 0, ap: 0, res: 0 });
   el.innerHTML = `<div class="kpis">
       <div class="kpi"><small>Apadrinhadas</small><b>${tot.ap}</b><i>de ${tot.total.toLocaleString('pt-BR')} videiras</i></div>
@@ -349,6 +415,7 @@ async function telaAdote(el) {
     </table><p class="mini">Apadrinhadas / disponíveis para venda. Toque na bancada para ver videira por videira.</p></div>
     <div class="barra" style="margin:14px 0 10px"><div class="seg">${[['todas', 'Todos'], ['pagas', 'Pagos'], ['canceladas', 'Cancelados']].map(([k, n]) => `<button data-f="${k}" class="${estado.adoteFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <input class="busca" id="busca" placeholder="Buscar por nome, código, CPF, placa ou videira" value="${esc(estado.busca)}">
+    ${blocoFiltros('adote', base, lista)}
     <div class="card">${lista.length ? lista.map((r) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
       <div class="s">${esc(r.plano_nome)} · ${esc(r.cf_id)}${r.alv_id ? ' + ' + esc(r.alv_id) : ''} · ${quando(r.criado_em)} · ${esc(r.codigo)}</div>
       <div class="s">Placa: ${esc(r.placa_nome || '')}${r.placa2_nome ? ' / ' + esc(r.placa2_nome) : ''} · ${fone(r.whatsapp)}</div>
@@ -358,6 +425,7 @@ async function telaAdote(el) {
       ${r.status === 'paga' && CFG.pode.cancelar ? `<button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`).join('') : '<p class="vazio">Nenhum pedido.</p>'}</div>`;
   el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { estado.adoteFiltro = b.dataset.f; rotear(); }));
   buscaViva(el, () => telaAdote(el));
+  ligarFiltros(el, 'adote', () => telaAdote(el));
   el.querySelectorAll('[data-banc]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); verBancada(a.dataset.banc); }));
   el.querySelectorAll('[data-canc]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`adote/${b.dataset.canc}/cancelar`, { method: 'POST' }); toast('Adoção cancelada. A videira voltou para a venda.'); telaAdote(el); })));
 }
