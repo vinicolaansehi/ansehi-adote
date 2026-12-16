@@ -31,3 +31,14 @@ test('canal da venda no site', async () => {
   assert.equal(canalDoSite({ url: 'https://visita.ansehi.com.br/' }), 'Direto ou outro');
   assert.equal(canalDoSite(null), 'Sem dado de origem');
 });
+
+import { chaveProspect, etapaDepois } from '../src/regras.js';
+test('prospecção: chave sem acento e etapa só avança', () => {
+  assert.equal(chaveProspect('Hotel Pousada São José Ltda.', '(31) 99876-5432'), 'hotelpousadasaojoseltda|98765432');
+  assert.equal(chaveProspect('', '123'), '');
+  assert.equal(etapaDepois('novo', 'ligacao'), 'ligacao');
+  assert.equal(etapaDepois('ligacao', 'material'), 'material');
+  assert.equal(etapaDepois('material', 'ligacao'), 'material');
+  assert.equal(etapaDepois('proposta', 'material'), 'proposta');
+  assert.equal(etapaDepois('novo', 'nota'), 'novo');
+});

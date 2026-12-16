@@ -97,3 +97,56 @@ CREATE TABLE IF NOT EXISTS avisos_enviados (
   codigo TEXT PRIMARY KEY,
   em INTEGER NOT NULL
 );
+
+-- ---------- Prospecção ativa (CRM) ----------
+-- Etapas: novo, ligacao, material, interessado, proposta, fechado, perdido (ETAPAS em src/regras.js).
+CREATE TABLE IF NOT EXISTS prospects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  empresa TEXT NOT NULL,
+  cidade TEXT, segmento TEXT, contato TEXT, cargo TEXT,
+  telefone TEXT, whatsapp TEXT, email TEXT, instagram TEXT, site TEXT,
+  etapa TEXT NOT NULL DEFAULT 'novo',
+  responsavel_id INTEGER,
+  proximo TEXT,                 -- AAAA-MM-DD do próximo contato
+  motivo TEXT,                  -- motivo da recusa (etapa perdido)
+  obs TEXT,
+  extras TEXT,                  -- JSON com as outras colunas da planilha importada
+  ultimo_contato INTEGER,
+  chave TEXT UNIQUE,            -- empresa + telefone normalizados, para não duplicar na importação
+  criado_em INTEGER NOT NULL,
+  atualizado_em INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_prospects_etapa ON prospects (etapa);
+CREATE INDEX IF NOT EXISTS idx_prospects_resp ON prospects (responsavel_id, proximo);
+
+CREATE TABLE IF NOT EXISTS prospect_eventos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  prospect_id INTEGER NOT NULL,
+  tipo TEXT NOT NULL,           -- ligacao, whatsapp, email, material, nota, etapa, responsavel
+  resultado TEXT,               -- ligação: atendeu, nao_atendeu; etapa: etapa nova
+  texto TEXT,
+  usuario_id INTEGER,
+  usuario TEXT,
+  em INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pev_prospect ON prospect_eventos (prospect_id, em);
+CREATE INDEX IF NOT EXISTS idx_pev_usuario ON prospect_eventos (usuario_id, em);
+
+-- Material de apoio. O arquivo fica no próprio banco, em partes de até 1 MB.
+CREATE TABLE IF NOT EXISTS materiais (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  titulo TEXT NOT NULL,
+  descricao TEXT,
+  arquivo TEXT, mime TEXT, tamanho INTEGER, partes INTEGER DEFAULT 0,
+  link TEXT,
+  token TEXT UNIQUE NOT NULL,   -- endereço público /m/<token> para mandar como link
+  ativo INTEGER NOT NULL DEFAULT 1,
+  usuario TEXT,
+  criado_em INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS materiais_partes (
+  material_id INTEGER NOT NULL,
+  n INTEGER NOT NULL,
+  dados BLOB NOT NULL,
+  PRIMARY KEY (material_id, n)
+);

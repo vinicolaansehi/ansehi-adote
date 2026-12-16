@@ -27,7 +27,7 @@ header h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow
 header .quem{font-size:12px;opacity:.8;text-align:right}
 main{max-width:980px;margin:0 auto;padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
 nav.abas{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bean2);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-nav.abas a{flex:1;text-align:center;color:var(--tan);text-decoration:none;font-size:11px;padding:4px 0;border-radius:10px}
+nav.abas a{flex:1;min-width:0;text-align:center;color:var(--tan);text-decoration:none;font-size:10.5px;padding:4px 0;border-radius:10px}
 nav.abas a b{display:block;font-size:19px;line-height:1.2;font-weight:400}
 nav.abas a.on{color:var(--paper);background:rgba(206,184,135,.16)}
 @media(min-width:900px){nav.abas{top:62px;bottom:auto;left:auto;right:auto;position:sticky;max-width:980px;margin:0 auto;border-radius:0 0 14px 14px}main{padding-bottom:60px}}
@@ -103,6 +103,18 @@ td,th{text-align:left;padding:8px 6px;border-top:1px solid var(--line)}
 th{color:var(--mute);font-weight:500;font-size:12px}
 .direita{text-align:right}
 .copiar{display:flex;gap:6px}
+.sub{font-size:16px;margin:16px 2px 8px}
+.prl{align-items:center}.prA{flex:1;min-width:0;text-decoration:none;color:inherit}
+.acoesR{display:flex;gap:6px}.ic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;background:#efe6d4;color:var(--bean);text-decoration:none;font-size:18px}.ic.wa{background:#dcefdc;color:var(--ok)}
+.tag.atraso{background:#fbe3e5;color:var(--burg);font-weight:600}.tag.hoje{background:var(--lime);color:var(--ink);font-weight:600}
+.funil{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
+.funil button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;font-size:12px;color:var(--mute);text-align:left}
+.funil button b{display:block;font-size:18px;color:var(--ink);font-family:"Faculty Glyphic",Georgia,serif;font-weight:400}
+.funil button.on{background:var(--bean);border-color:var(--bean);color:var(--tan)}.funil button.on b{color:var(--paper)}
+.prF{gap:8px 10px;margin-bottom:8px}.prF select{padding:9px 10px}
+.rapidos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.rapidos .btn{text-decoration:none}
+.btn.sec.on{background:var(--bean);color:var(--paper)}
+.opc{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:8px 0}.opc input{width:auto}
 .copiar input{font-size:12px}
 </style>
 </head>
@@ -242,7 +254,7 @@ async function telaConvite(token) {
 
 // ---------- Casca ----------
 
-const ABAS = [['inicio', '◎', 'Início'], ['visita', '◷', 'Visita'], ['adote', '❦', 'Adote'], ['padrinhos', '♥', 'Padrinhos'], ['mais', '≡', 'Mais']];
+const ABAS = [['inicio', '◎', 'Início'], ['visita', '◷', 'Visita'], ['adote', '❦', 'Adote'], ['prospeccao', '☏', 'Prospecção'], ['padrinhos', '♥', 'Padrinhos'], ['mais', '≡', 'Mais']];
 function casca() {
   $('#app').innerHTML = `<header><img src="/img/logo.png" alt="ANSEHI"><h1 id="titulo">Painel</h1><div class="quem">${esc(EU.nome)}<br>${esc(CFG.perfis[EU.perfil])}</div></header>
     <nav class="abas">${ABAS.map(([id, ic, nome]) => `<a href="#${id}" data-aba="${id}"><b>${ic}</b>${nome}</a>`).join('')}</nav>
@@ -255,7 +267,8 @@ async function rotear() {
   const h = location.hash.slice(1) || 'inicio';
   const [aba, arg] = h.split('/');
   rotaAtual = h;
-  document.querySelectorAll('nav.abas a').forEach((a) => a.classList.toggle('on', a.dataset.aba === (aba === 'padrinho' ? 'padrinhos' : ['equipe', 'datas', 'historico', 'exportar'].includes(aba) ? 'mais' : aba)));
+  const fab = $('#fab'); if (fab) fab.style.display = ['prospeccao', 'contato'].includes(aba) ? 'none' : '';
+  document.querySelectorAll('nav.abas a').forEach((a) => a.classList.toggle('on', a.dataset.aba === (aba === 'padrinho' ? 'padrinhos' : aba === 'contato' ? 'prospeccao' : ['equipe', 'datas', 'historico', 'exportar'].includes(aba) ? 'mais' : aba)));
   const el = $('#conteudo');
   el.innerHTML = '<p class="vazio">Carregando…</p>';
   try {
@@ -265,6 +278,8 @@ async function rotear() {
     else if (aba === 'adote') await telaAdote(el);
     else if (aba === 'padrinhos') await telaPadrinhos(el);
     else if (aba === 'padrinho') await telaPadrinho(el, Number(arg));
+    else if (aba === 'prospeccao') await telaProspeccao(el);
+    else if (aba === 'contato') await telaContato(el, Number(arg));
     else if (aba === 'mais') telaMais(el);
     else if (aba === 'equipe') await telaEquipe(el);
     else if (aba === 'historico') await telaHistorico(el);
@@ -647,12 +662,358 @@ function formAdote() {
 }
 
 
+// ---------- Prospecção ativa ----------
+
+const PR = { vista: 'fila', etapa: '', resp: '', cidade: '', segmento: '', ord: 'empresa', mostrar: 60, dias: 7 };
+const ETAPA_COR = { novo: '', ligacao: 'pend', material: 'pend', interessado: 'site', proposta: 'eq', fechado: 'ok', perdido: 'canc' };
+let PRD = null;            // última lista carregada (etapas, motivos, equipe)
+const MAT_CACHE = {};      // arquivos já baixados, para compartilhar na hora do toque
+const diaCurto = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '');
+const somaDias = (n) => { const d = new Date(Date.parse(hoje() + 'T12:00:00-03:00') + n * 864e5); return d.toISOString().slice(0, 10); };
+const telLink = (p) => { const t = String(p.telefone || p.whatsapp || '').replace(/[^\d+]/g, ''); return t ? 'tel:' + t : ''; };
+const waLink = (p, txt) => (p.whatsapp ? `https://wa.me/${waNum(p.whatsapp)}${txt ? '?text=' + encodeURIComponent(txt) : ''}` : '');
+const msgApresentacao = (p) => `Olá${p.contato ? ', ' + primeiroNome(p.contato) : ''}! Aqui é ${primeiroNome(EU.nome)}, da Vinícola ANSEHI, em Ouro Preto. `;
+const tagEtapa = (e) => `<span class="tag ${ETAPA_COR[e] || ''}">${esc((PRD?.etapas || {})[e] || e)}</span>`;
+const tagProximo = (p) => (p.proximo ? `<span class="tag ${p.proximo < hoje() ? 'atraso' : p.proximo === hoje() ? 'hoje' : ''}">${p.proximo < hoje() ? 'atrasado · ' : p.proximo === hoje() ? 'hoje' : 'retorno '}${p.proximo === hoje() ? '' : diaCurto(p.proximo)}</span>` : '');
+
+async function telaProspeccao(el) {
+  titulo('Prospecção');
+  const vistas = [['fila', 'Minha fila'], ['todos', 'Todos'], ['numeros', 'Números'], ['material', 'Material']];
+  el.innerHTML = `<div class="barra" style="margin-bottom:12px"><div class="seg">${vistas.map(([k, n]) => `<button data-v="${k}" class="${PR.vista === k ? 'on' : ''}">${n}</button>`).join('')}</div></div><div id="prV"><p class="vazio">Carregando…</p></div>`;
+  el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { PR.vista = b.dataset.v; PR.mostrar = 60; telaProspeccao(el); }));
+  const alvo = $('#prV', el);
+  if (PR.vista === 'numeros') return vistaNumeros(alvo);
+  if (PR.vista === 'material') return vistaMaterial(alvo);
+  PRD = await api('prospeccao');
+  return PR.vista === 'fila' ? vistaFila(alvo) : vistaTodos(alvo);
+}
+
+function linhaProspect(p) {
+  const tel = telLink(p), wa = waLink(p, msgApresentacao(p));
+  return `<div class="linha prl"><a class="prA" href="#contato/${p.id}"><div class="t">${esc(p.empresa)}</div>
+      <div class="s">${[p.cidade, p.segmento].filter(Boolean).map(esc).join(' · ')}${p.contato ? ` · ${esc(p.contato)}${p.cargo ? ' (' + esc(p.cargo) + ')' : ''}` : ''}</div>
+      ${tagEtapa(p.etapa)}${tagProximo(p)}${p.responsavel ? `<span class="tag">${esc(primeiroNome(p.responsavel))}</span>` : '<span class="tag">sem responsável</span>'}</a>
+    <div class="v acoesR">${tel ? `<a class="ic" href="${tel}" data-lig="${p.id}" title="Ligar">☎</a>` : ''}${wa ? `<a class="ic wa" href="${wa}" target="_blank" rel="noopener" data-wa="${p.id}" title="WhatsApp">✆</a>` : ''}</div></div>`;
+}
+
+function ligarLinhas(el, recarregar) {
+  el.querySelectorAll('[data-lig]').forEach((a) => (a.onclick = () => setTimeout(() => registrarLigacao(Number(a.dataset.lig), recarregar), 600)));
+  el.querySelectorAll('[data-wa]').forEach((a) => (a.onclick = () => api(`prospeccao/${a.dataset.wa}/acao`, { method: 'POST', body: { tipo: 'whatsapp' } }).catch(() => {})));
+}
+
+function vistaFila(el) {
+  const h = hoje();
+  const meus = PRD.itens.filter((p) => p.responsavel_id === EU.id && PRD.ativas.includes(p.etapa));
+  const fila = meus.filter((p) => p.proximo && p.proximo <= h).sort((a, b) => a.proximo.localeCompare(b.proximo));
+  const depois = meus.filter((p) => p.proximo && p.proximo > h).sort((a, b) => a.proximo.localeCompare(b.proximo)).slice(0, 20);
+  const semData = meus.filter((p) => !p.proximo);
+  el.innerHTML = `<div class="kpis">
+      <div class="kpi"><small>Para hoje</small><b>${fila.length}</b><i>${fila.filter((p) => p.proximo < h).length} atrasado(s)</i></div>
+      <div class="kpi"><small>Comigo</small><b>${meus.length}</b><i>em andamento</i></div></div>
+    <div class="card"><div class="barra" style="justify-content:space-between"><div><b>${PRD.semDono}</b> contato(s) novos sem responsável</div>
+      ${PRD.semDono ? `<div class="barra"><select id="pgC" style="width:auto;padding:7px 10px"><option value="">Qualquer cidade</option>${PRD.cidades.map((c) => `<option>${esc(c)}</option>`).join('')}</select><button class="btn peq" id="pgB">Pegar 10</button></div>` : ''}</div></div>
+    <h3 class="sub">Fila de hoje</h3>
+    <div class="card">${fila.map(linhaProspect).join('') || '<p class="vazio">Nada para hoje. Pegue contatos novos ou veja a aba Todos.</p>'}</div>
+    ${semData.length ? `<h3 class="sub">Comigo, sem data de retorno</h3><div class="card">${semData.slice(0, 30).map(linhaProspect).join('')}</div>` : ''}
+    ${depois.length ? `<h3 class="sub">Próximos dias</h3><div class="card">${depois.map(linhaProspect).join('')}</div>` : ''}`;
+  const recarregar = () => telaProspeccao($('#conteudo'));
+  ligarLinhas(el, recarregar);
+  const b = $('#pgB', el);
+  if (b) b.onclick = async () => { b.disabled = true; try { const r = await api('prospeccao/pegar', { method: 'POST', body: { n: 10, cidade: $('#pgC', el).value } }); toast(`${r.n} contato(s) na sua fila de hoje.`); recarregar(); } catch (e) { toast(e.message); b.disabled = false; } };
+}
+
+function vistaTodos(el) {
+  const busca = estado.busca.toLowerCase();
+  let l = PRD.itens.filter((p) => (!PR.etapa || p.etapa === PR.etapa)
+    && (!PR.resp || (PR.resp === 'eu' ? p.responsavel_id === EU.id : PR.resp === 'ninguem' ? !p.responsavel_id : String(p.responsavel_id) === PR.resp))
+    && (!PR.cidade || p.cidade === PR.cidade) && (!PR.segmento || p.segmento === PR.segmento)
+    && (!busca || [p.empresa, p.contato, p.cidade, p.segmento, p.telefone, p.email].join(' ').toLowerCase().includes(busca)));
+  const por = { empresa: null, proximo: (a, b) => (a.proximo || '9').localeCompare(b.proximo || '9'), recentes: (a, b) => (b.ultimo_contato || 0) - (a.ultimo_contato || 0) }[PR.ord];
+  if (por) l = [...l].sort(por);
+  const opt = (pares, v) => pares.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  el.innerHTML = `<div class="funil">${[['', 'Todas', PRD.total], ...Object.entries(PRD.etapas).map(([k, n]) => [k, n, PRD.contagem[k] || 0])].map(([k, n, c]) => `<button data-et="${k}" class="${PR.etapa === k ? 'on' : ''}">${esc(n)}<b>${c}</b></button>`).join('')}</div>
+    <div class="barra" style="margin:4px 0 10px">${PRD.pode.importar ? '<button class="btn sec peq" id="bImp">Importar planilha</button>' : ''}<button class="btn sec peq" id="bNovo">+ Contato</button></div>
+    <input class="busca" id="busca" placeholder="Buscar empresa, contato, cidade, telefone" value="${esc(estado.busca)}">
+    <div class="g2 prF">
+      <select data-pf="resp">${opt([['', 'Qualquer responsável'], ['eu', 'Comigo'], ['ninguem', 'Sem responsável'], ...PRD.equipe.filter((p) => p.id !== EU.id).map((p) => [String(p.id), p.nome])], PR.resp)}</select>
+      <select data-pf="ord">${opt([['empresa', 'Ordem alfabética'], ['proximo', 'Próximo retorno'], ['recentes', 'Contato mais recente']], PR.ord)}</select>
+      ${PRD.cidades.length ? `<select data-pf="cidade">${opt([['', 'Todas as cidades'], ...PRD.cidades.map((c) => [c, c])], PR.cidade)}</select>` : ''}
+      ${PRD.segmentos.length ? `<select data-pf="segmento">${opt([['', 'Todos os segmentos'], ...PRD.segmentos.map((c) => [c, c])], PR.segmento)}</select>` : ''}</div>
+    <p class="mini resumo">${l.length} contato(s)</p>
+    <div class="card">${l.slice(0, PR.mostrar).map(linhaProspect).join('') || `<p class="vazio">${PRD.total ? 'Nenhum contato com esses filtros.' : 'Nenhum contato ainda. Importe a planilha ou inclua um contato.'}</p>`}
+      ${l.length > PR.mostrar ? '<button class="btn sec" id="bMais" style="width:100%;margin-top:8px">Mostrar mais</button>' : ''}</div>`;
+  const recarregar = () => telaProspeccao($('#conteudo'));
+  const redesenhar = () => vistaTodos(el);
+  el.querySelectorAll('[data-et]').forEach((b) => (b.onclick = () => { PR.etapa = b.dataset.et; PR.mostrar = 60; redesenhar(); }));
+  el.querySelectorAll('[data-pf]').forEach((s) => (s.onchange = () => { PR[s.dataset.pf] = s.value; PR.mostrar = 60; redesenhar(); }));
+  const i = $('#busca', el); let t;
+  i.oninput = () => { clearTimeout(t); t = setTimeout(() => { estado.busca = i.value; redesenhar(); const n = $('#busca'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+  const m = $('#bMais', el); if (m) m.onclick = () => { PR.mostrar += 100; redesenhar(); };
+  $('#bNovo', el).onclick = () => formContato(null, recarregar);
+  const imp = $('#bImp', el); if (imp) imp.onclick = () => importarPlanilha(recarregar);
+  ligarLinhas(el, recarregar);
+}
+
+// ---------- Ficha do contato ----------
+
+async function telaContato(el, id) {
+  const d = await api('prospeccao/' + id);
+  if (!PRD) PRD = await api('prospeccao');
+  const p = d.prospect;
+  titulo(p.empresa);
+  const tel = telLink(p), wa = waLink(p, msgApresentacao(p));
+  const rot = { ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', material: 'Material enviado', nota: 'Anotação', etapa: 'Etapa', responsavel: 'Responsável' };
+  const evTxt = (e) => e.tipo === 'etapa' ? `mudou para <b>${esc(PRD.etapas[e.resultado] || e.resultado)}</b>${e.texto ? ' · ' + esc(e.texto) : ''}`
+    : e.tipo === 'responsavel' ? `passou para <b>${esc(e.texto)}</b>`
+    : `<b>${rot[e.tipo] || e.tipo}</b>${e.tipo === 'ligacao' ? (e.resultado === 'nao_atendeu' ? ' · não atendeu' : ' · atendeu') : ''}${e.texto ? '<br>' + esc(e.texto).replace(/\n/g, '<br>') : ''}`;
+  const extras = Object.entries(p.extras || {});
+  el.innerHTML = `<p style="margin:0 0 10px"><a href="#prospeccao">‹ Prospecção</a></p>
+    <div class="card"><div class="tit" style="margin:0"><div><h2 style="font-size:21px">${esc(p.empresa)}</h2>
+      <div class="s mini">${[p.cidade, p.segmento].filter(Boolean).map(esc).join(' · ')}</div></div>${tagEtapa(p.etapa)}</div>
+      ${p.contato ? `<p style="margin:10px 0 0"><b>${esc(p.contato)}</b>${p.cargo ? ' · ' + esc(p.cargo) : ''}</p>` : ''}
+      <p class="mini" style="margin:6px 0 0">${[p.telefone && esc(p.telefone), p.email && `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`, p.instagram && esc(p.instagram), p.site && `<a href="${esc(/^https?:/.test(p.site) ? p.site : 'https://' + p.site)}" target="_blank" rel="noopener">site</a>`].filter(Boolean).join(' · ')}</p>
+      <div class="rapidos">${tel ? `<a class="btn" href="${tel}" id="aLig">☎ Ligar</a>` : ''}${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener" id="aWa">✆ WhatsApp</a>` : ''}
+        <button class="btn sec" id="bMat">Enviar material</button><button class="btn sec" id="bNota">Anotar</button>${p.email ? `<a class="btn sec" href="mailto:${esc(p.email)}" id="aMail">E-mail</a>` : ''}</div></div>
+    <div class="card"><label style="margin-top:0">Etapa</label><select id="cEt">${Object.entries(PRD.etapas).map(([k, n]) => `<option value="${k}" ${p.etapa === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      ${p.etapa === 'perdido' && p.motivo ? `<p class="mini">Motivo: ${esc(p.motivo)}</p>` : ''}
+      <label>Próximo contato</label><input type="date" id="cPx" value="${esc(p.proximo || '')}">
+      <div class="barra" style="margin-top:6px">${[['1', 'Amanhã'], ['3', 'Em 3 dias'], ['7', 'Em 1 semana'], ['30', 'Em 1 mês'], ['', 'Sem data']].map(([n, t]) => `<button class="btn sec peq" data-px="${n}">${t}</button>`).join('')}</div>
+      <label>Responsável</label><select id="cRe"><option value="">Ninguém</option>${PRD.equipe.map((x) => `<option value="${x.id}" ${p.responsavel_id === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></div>
+    <h3 class="sub">Histórico</h3>
+    <div class="card">${d.eventos.map((e) => `<div class="linha"><div><div>${evTxt(e)}</div><div class="s">${esc(e.usuario || '')} · ${quando(e.em)}</div></div></div>`).join('') || '<p class="vazio">Nenhum contato registrado ainda.</p>'}</div>
+    ${p.obs || extras.length ? `<h3 class="sub">Da planilha</h3><div class="card">${p.obs ? `<p style="margin:0 0 8px">${esc(p.obs)}</p>` : ''}${extras.map(([k, v]) => `<div class="mini"><b>${esc(k)}:</b> ${esc(v)}</div>`).join('')}</div>` : ''}
+    <div class="barra" style="margin-top:12px"><button class="btn sec peq" id="bEd">Editar dados</button>${PRD.pode.apagar ? '<button class="btn perigo peq" id="bAp">Apagar contato</button>' : ''}</div>`;
+  const recarregar = () => telaContato(el, id);
+  const salvar = async (body, msg) => { try { await api('prospeccao/' + id, { method: 'POST', body }); if (msg) toast(msg); recarregar(); } catch (e) { toast(e.message); recarregar(); } };
+  $('#cEt', el).onchange = (e) => (e.target.value === 'perdido' ? pedirMotivo((motivo) => salvar({ etapa: 'perdido', motivo }, 'Marcado como sem interesse.'), recarregar) : salvar({ etapa: e.target.value }, 'Etapa alterada.'));
+  $('#cPx', el).onchange = (e) => salvar({ proximo: e.target.value || null }, 'Retorno marcado.');
+  el.querySelectorAll('[data-px]').forEach((b) => (b.onclick = () => salvar({ proximo: b.dataset.px ? somaDias(Number(b.dataset.px)) : null }, b.dataset.px ? 'Retorno marcado.' : 'Sem data de retorno.')));
+  $('#cRe', el).onchange = (e) => salvar({ responsavel_id: e.target.value || null }, 'Responsável alterado.');
+  const lig = $('#aLig', el); if (lig) lig.onclick = () => setTimeout(() => registrarLigacao(id, recarregar), 600);
+  const w = $('#aWa', el); if (w) w.onclick = () => api(`prospeccao/${id}/acao`, { method: 'POST', body: { tipo: 'whatsapp' } }).then(recarregar).catch(() => {});
+  const ml = $('#aMail', el); if (ml) ml.onclick = () => api(`prospeccao/${id}/acao`, { method: 'POST', body: { tipo: 'email' } }).then(recarregar).catch(() => {});
+  $('#bMat', el).onclick = () => escolherMaterial(p, recarregar);
+  $('#bNota', el).onclick = () => folha('Anotação', `<textarea name="texto" rows="4" placeholder="O que ficou combinado?"></textarea>${camposRetorno()}<div class="erroF"></div><button class="btn" style="width:100%;margin-top:12px">Salvar</button>`, ligarRetorno,
+    async (fd) => { await api(`prospeccao/${id}/acao`, { method: 'POST', body: { tipo: 'nota', texto: fd.get('texto'), ...retornoDe(fd) } }); toast('Anotado.'); recarregar(); });
+  $('#bEd', el).onclick = () => formContato(p, recarregar);
+  const ap = $('#bAp', el); if (ap) ap.onclick = () => confirmar(ap, async () => { await api(`prospeccao/${id}/apagar`, { method: 'POST' }); toast('Contato apagado.'); location.hash = 'prospeccao'; });
+}
+
+const camposRetorno = () => `<label>Próximo contato</label><div class="barra" id="rtB">${[['', 'Manter'], ['1', 'Amanhã'], ['3', '3 dias'], ['7', '1 semana'], ['30', '1 mês'], ['x', 'Sem data']].map(([n, t]) => `<button type="button" class="btn sec peq ${n === '' ? 'on' : ''}" data-rt="${n}">${t}</button>`).join('')}</div>
+  <input type="date" name="proximo" style="margin-top:6px"><input type="hidden" name="rt" value="">`;
+function ligarRetorno(cx) {
+  cx.querySelectorAll('[data-rt]').forEach((b) => (b.onclick = () => {
+    cx.querySelectorAll('[data-rt]').forEach((x) => x.classList.toggle('on', x === b));
+    cx.querySelector('[name=rt]').value = b.dataset.rt;
+    cx.querySelector('[name=proximo]').value = b.dataset.rt && b.dataset.rt !== 'x' ? somaDias(Number(b.dataset.rt)) : '';
+  }));
+  cx.querySelector('[name=proximo]').onchange = (e) => { cx.querySelector('[name=rt]').value = e.target.value ? 'd' : ''; cx.querySelectorAll('[data-rt]').forEach((x) => x.classList.remove('on')); };
+}
+const retornoDe = (fd) => (fd.get('rt') === '' ? {} : { proximo: fd.get('rt') === 'x' ? null : fd.get('proximo') || null });
+
+function registrarLigacao(id, depois) {
+  folha('Como foi a ligação?', `<div class="seg" style="margin:6px 0"><button type="button" data-res="atendeu" class="on">Atendeu</button><button type="button" data-res="nao_atendeu">Não atendeu</button></div>
+    <input type="hidden" name="resultado" value="atendeu"><label>Anotação</label><textarea name="texto" rows="3" placeholder="Com quem falou, interesse, o que ficou combinado"></textarea>
+    ${camposRetorno()}<div class="erroF"></div><button class="btn" style="width:100%;margin-top:12px">Registrar ligação</button>`,
+  (cx) => { ligarRetorno(cx); cx.querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => { cx.querySelectorAll('[data-res]').forEach((x) => x.classList.toggle('on', x === b)); cx.querySelector('[name=resultado]').value = b.dataset.res; })); },
+  async (fd) => { await api(`prospeccao/${id}/acao`, { method: 'POST', body: { tipo: 'ligacao', resultado: fd.get('resultado'), texto: fd.get('texto'), ...retornoDe(fd) } }); toast('Ligação registrada.'); if (depois) depois(); });
+}
+
+function pedirMotivo(ok, cancelar) {
+  folha('Por que não teve interesse?', `${PRD.motivos.map((m, i) => `<label class="opc"><input type="radio" name="motivo" value="${esc(m)}" ${i === 0 ? 'checked' : ''}> ${esc(m)}</label>`).join('')}<div class="erroF"></div><button class="btn" style="width:100%;margin-top:12px">Salvar</button>`,
+    (cx) => { const f = cx.parentElement, x = f.querySelector('.x'); x.onclick = () => { f.remove(); cancelar(); }; f.onclick = (e) => { if (e.target === f) { f.remove(); cancelar(); } }; }, async (fd) => ok(fd.get('motivo')));
+}
+
+function formContato(p, depois) {
+  const c = (k, n, tipo = 'text') => `<div><label>${n}</label><input name="${k}" type="${tipo}" value="${esc(p?.[k] || '')}"></div>`;
+  folha(p ? 'Editar contato' : 'Novo contato', `${c('empresa', 'Empresa')}<div class="g2">${c('cidade', 'Cidade')}${c('segmento', 'Segmento')}${c('contato', 'Nome do contato')}${c('cargo', 'Cargo')}${c('telefone', 'Telefone', 'tel')}${c('whatsapp', 'WhatsApp', 'tel')}</div>
+    ${c('email', 'E-mail', 'email')}<div class="g2">${c('instagram', 'Instagram')}${c('site', 'Site')}</div><label>Observações</label><textarea name="obs" rows="3">${esc(p?.obs || '')}</textarea>
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:12px">Salvar</button>`, null,
+  async (fd) => {
+    const dados = Object.fromEntries(fd.entries());
+    if (p) await api('prospeccao/' + p.id, { method: 'POST', body: { dados } });
+    else { const r = await api('prospeccao', { method: 'POST', body: dados }); location.hash = 'contato/' + r.id; }
+    toast('Contato salvo.'); if (p && depois) depois();
+  });
+}
+
+// ---------- Importar planilha ----------
+
+const CAMPOS_PR = { empresa: 'Empresa', cidade: 'Cidade', segmento: 'Segmento', contato: 'Nome do contato', cargo: 'Cargo', telefone: 'Telefone', whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Instagram', site: 'Site', obs: 'Observações' };
+const SINONIMOS = {
+  empresa: ['empresa', 'nome da empresa', 'razao social', 'nome fantasia', 'empresa ou marca', 'cliente', 'organizacao', 'nome'],
+  cidade: ['cidade', 'municipio', 'localidade', 'local', 'cidade/uf'],
+  segmento: ['segmento', 'setor', 'ramo', 'categoria', 'mercado', 'tipo', 'atividade'],
+  contato: ['contato', 'nome do contato', 'responsavel', 'decisor', 'pessoa', 'nome publico'],
+  cargo: ['cargo', 'funcao'],
+  telefone: ['telefone', 'telefones', 'fone', 'tel', 'celular', 'telefone publico', 'contato telefonico'],
+  whatsapp: ['whatsapp', 'whats', 'zap', 'wpp'],
+  email: ['email', 'e-mail', 'e mail', 'email publico', 'e-mail publico'],
+  instagram: ['instagram', 'insta', '@'],
+  site: ['site', 'website', 'url', 'pagina'],
+  obs: ['observacoes', 'observacao', 'obs', 'notas', 'comentarios'],
+};
+const normCab = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+function lerCSV(txt) {
+  const sep = (txt.split('\n')[0].match(/;/g) || []).length > (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',';
+  const linhas = []; let campo = '', linha = [], aspas = false;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt[i];
+    if (aspas) { if (c === '"' && txt[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') aspas = false; else campo += c; }
+    else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && txt[i + 1] === '\n') i++; linha.push(campo); linhas.push(linha); linha = []; campo = ''; }
+    else campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas.filter((l) => l.some((x) => String(x).trim()));
+}
+async function lerXLSX(buf) {
+  if (!window.XLSX) await new Promise((ok, falha) => { const s = document.createElement('script'); s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = () => falha(new Error('Não deu para abrir o Excel. Salve como CSV e tente de novo.')); document.head.appendChild(s); });
+  const wb = XLSX.read(buf, { type: 'array' });
+  return wb.SheetNames.map((n) => ({ nome: n, linhas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }).filter((l) => l.some((x) => String(x).trim())) }));
+}
+
+function importarPlanilha(depois) {
+  let abas = [], aba = 0, cab = 0;
+  folha('Importar planilha', `<p class="mini" style="margin-top:0">Excel (.xlsx) ou CSV. O painel reconhece as colunas pelo nome e você confere antes de importar. Empresas repetidas não entram duas vezes.</p>
+    <input type="file" id="iArq" accept=".xlsx,.xls,.csv,text/csv"><div id="iMapa"></div><div class="erroF"></div>`, (cx) => {
+    const desenhar = () => {
+      const linhas = abas[aba].linhas;
+      // linha de cabeçalho: a primeira que tem pelo menos 2 colunas reconhecidas, senão a primeira
+      const casar = (cabs) => Object.fromEntries(Object.entries(SINONIMOS).map(([k, sins]) => [k, cabs.findIndex((h) => sins.includes(normCab(h)))]).map(([k, i]) => [k, i]));
+      if (cab === null || cab === undefined || cab >= linhas.length) cab = 0;
+      const cabs = linhas[cab] || [];
+      const mapa = casar(cabs);
+      if (mapa.empresa < 0) mapa.empresa = cabs.findIndex((h) => normCab(h).includes('empresa') || normCab(h).includes('nome'));
+      const usados = new Set(Object.values(mapa).filter((i) => i >= 0));
+      const dados = linhas.slice(cab + 1);
+      $('#iMapa', cx).innerHTML = `${abas.length > 1 ? `<label>Aba da planilha</label><select id="iAba">${abas.map((a, i) => `<option value="${i}" ${i === aba ? 'selected' : ''}>${esc(a.nome)} (${a.linhas.length} linhas)</option>`).join('')}</select>` : ''}
+        <label>Linha dos títulos das colunas</label><select id="iCab">${linhas.slice(0, 8).map((l, i) => `<option value="${i}" ${i === cab ? 'selected' : ''}>Linha ${i + 1}: ${esc(l.filter(Boolean).slice(0, 4).join(' · ').slice(0, 60))}</option>`).join('')}</select>
+        <p style="margin:12px 0 4px"><b>${dados.length}</b> contato(s) encontrados. Confira as colunas:</p>
+        <div class="g2">${Object.entries(CAMPOS_PR).map(([k, n]) => `<div><label>${n}</label><select data-mp="${k}"><option value="-1">(nenhuma)</option>${cabs.map((h, i) => `<option value="${i}" ${mapa[k] === i ? 'selected' : ''}>${esc(h || 'Coluna ' + (i + 1))}</option>`).join('')}</select></div>`).join('')}</div>
+        <p class="mini">As outras colunas (${cabs.filter((_, i) => !usados.has(i) && cabs[i]).length}) ficam guardadas na ficha de cada contato.</p>
+        <button type="button" class="btn" id="iOk" style="width:100%;margin-top:10px">Importar ${dados.length} contato(s)</button>`;
+      const a = $('#iAba', cx); if (a) a.onchange = () => { aba = Number(a.value); cab = 0; desenhar(); };
+      $('#iCab', cx).onchange = (e) => { cab = Number(e.target.value); desenhar(); };
+      $('#iOk', cx).onclick = async (e) => {
+        const b = e.target; b.disabled = true;
+        const m = Object.fromEntries([...cx.querySelectorAll('[data-mp]')].map((s) => [s.dataset.mp, Number(s.value)]));
+        if (m.empresa < 0) { toast('Escolha a coluna da empresa.'); b.disabled = false; return; }
+        const escolhidas = new Set(Object.values(m).filter((i) => i >= 0));
+        const corpoL = dados.map((l) => {
+          const o = Object.fromEntries(Object.entries(m).filter(([, i]) => i >= 0).map(([k, i]) => [k, String(l[i] ?? '').trim()]));
+          o.extras = Object.fromEntries(cabs.map((h, i) => [h || 'Coluna ' + (i + 1), l[i]]).filter(([, v], i) => !escolhidas.has(i) && String(v ?? '').trim()));
+          return o;
+        });
+        let novos = 0, repetidos = 0, semNome = 0;
+        try {
+          for (let i = 0; i < corpoL.length; i += 400) {
+            b.textContent = `Importando… ${Math.min(i + 400, corpoL.length)}/${corpoL.length}`;
+            const r = await api('prospeccao/importar', { method: 'POST', body: { linhas: corpoL.slice(i, i + 400), arquivo: $('#iArq', cx).files[0]?.name } });
+            novos += r.novos; repetidos += r.repetidos; semNome += r.semNome;
+          }
+          document.querySelectorAll('.folha').forEach((x) => x.remove());
+          toast(`${novos} contato(s) novos${repetidos ? `, ${repetidos} já existiam` : ''}${semNome ? `, ${semNome} sem nome de empresa` : ''}.`);
+          PR.vista = 'todos'; if (depois) depois();
+        } catch (x) { toast(x.message); b.disabled = false; b.textContent = 'Tentar de novo'; }
+      };
+    };
+    $('#iArq', cx).onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      $('#iMapa', cx).innerHTML = '<p class="vazio">Lendo a planilha…</p>';
+      try {
+        abas = /\.csv$/i.test(f.name) ? [{ nome: f.name, linhas: lerCSV(await f.text()) }] : await lerXLSX(await f.arrayBuffer());
+        abas = abas.filter((a) => a.linhas.length > 1);
+        if (!abas.length) throw new Error('Não achei linhas na planilha.');
+        aba = abas.reduce((mx, a, i) => (a.linhas.length > abas[mx].linhas.length ? i : mx), 0);
+        const ls = abas[aba].linhas;
+        cab = Math.max(0, ls.slice(0, 8).findIndex((l) => l.filter((h) => Object.values(SINONIMOS).some((s) => s.includes(normCab(h)))).length >= 2));
+        desenhar();
+      } catch (x) { $('#iMapa', cx).innerHTML = `<div class="erro">${esc(x.message)}</div>`; }
+    };
+  });
+}
+
+// ---------- Números ----------
+
+async function vistaNumeros(el) {
+  const d = await api('prospeccao/numeros?dias=' + PR.dias);
+  if (!PRD) PRD = await api('prospeccao');
+  const tot = Object.values(d.etapas).reduce((s, n) => s + n, 0) || 1;
+  el.innerHTML = `<div class="barra" style="margin-bottom:10px"><select id="nDias" style="width:auto">${[[7, 'Últimos 7 dias'], [30, 'Últimos 30 dias'], [90, 'Últimos 90 dias']].map(([n, t]) => `<option value="${n}" ${PR.dias === n ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="card"><h3 style="font-size:17px">Equipe</h3><div style="overflow-x:auto"><table><tr><th>Pessoa</th><th class="direita">Ligações</th><th class="direita">Atendidas</th><th class="direita">Mensagens</th><th class="direita">Materiais</th><th class="direita">Propostas</th><th class="direita">Fechados</th></tr>
+      ${d.pessoas.map((p) => `<tr><td>${esc(primeiroNome(p.nome))}</td><td class="direita">${p.ligacoes}</td><td class="direita">${p.atendidas}</td><td class="direita">${p.whatsapp}</td><td class="direita">${p.materiais}</td><td class="direita">${p.propostas}</td><td class="direita">${p.fechados}</td></tr>`).join('') || '<tr><td colspan="7" class="mini">Nenhum contato registrado no período.</td></tr>'}</table></div></div>
+    <div class="card"><h3 style="font-size:17px">Funil hoje</h3>${Object.entries(d.etapas).map(([k, n]) => `<div style="margin-top:8px"><div class="barra" style="justify-content:space-between"><span>${esc(PRD.etapas[k])}</span><b>${n}</b></div><div class="barras"><span style="width:${(n / tot) * 100}%;background:var(--${k === 'fechado' ? 'ok' : k === 'perdido' ? 'mute' : 'burg'})"></span></div></div>`).join('')}</div>
+    ${Object.keys(d.motivos).length ? `<div class="card"><h3 style="font-size:17px">Por que não fecharam</h3>${Object.entries(d.motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<div class="linha"><div>${esc(m)}</div><div class="v">${n}</div></div>`).join('')}</div>` : ''}`;
+  $('#nDias', el).onchange = (e) => { PR.dias = Number(e.target.value); vistaNumeros(el); };
+}
+
+// ---------- Material de apoio ----------
+
+const tamanho = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+function preCarregar(mts) { mts.filter((m) => !m.link && !MAT_CACHE[m.id]).forEach((m) => { MAT_CACHE[m.id] = fetch(m.publico).then((r) => r.blob()).then((b) => new File([b], m.arquivo || 'material', { type: m.mime || b.type })).catch(() => null); }); }
+
+async function compartilharMaterial(m) {
+  const texto = `${m.titulo} · Vinícola ANSEHI`;
+  try {
+    if (!m.link && navigator.canShare) {
+      const f = await MAT_CACHE[m.id];
+      if (f && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: m.titulo }); return true; }
+    }
+    if (navigator.share) { await navigator.share({ title: texto, url: m.link || m.publico }); return true; }
+    await navigator.clipboard.writeText(m.link || m.publico); toast('Link copiado. Cole na conversa.'); return true;
+  } catch (e) { if (e.name !== 'AbortError') toast('Não deu para compartilhar. Use Copiar link.'); return false; }
+}
+
+async function vistaMaterial(el) {
+  const d = await api('materiais');
+  preCarregar(d.materiais);
+  if (!PRD) PRD = await api('prospeccao');
+  el.innerHTML = `${PRD.pode.importar ? '<div class="barra" style="margin-bottom:10px"><button class="btn sec peq" id="bArq">+ Arquivo</button><button class="btn sec peq" id="bLink">+ Link</button></div>' : ''}
+    <div class="card">${d.materiais.map((m) => `<div class="linha"><div><div class="t">${esc(m.titulo)}</div><div class="s">${m.link ? 'link' : esc(m.arquivo) + ' · ' + tamanho(m.tamanho)}${m.descricao ? ' · ' + esc(m.descricao) : ''}</div>
+        <div class="barra" style="margin-top:6px"><button class="btn peq" data-sh="${m.id}">Compartilhar</button><a class="btn sec peq" href="${esc(m.link || m.publico)}" target="_blank" rel="noopener">${m.link ? 'Abrir' : 'Baixar'}</a><button class="btn sec peq" data-cp="${esc(m.link || m.publico)}">Copiar link</button>
+        ${PRD.pode.importar ? `<button class="btn perigo peq" data-rm="${m.id}">Tirar</button>` : ''}</div></div></div>`).join('') || '<p class="vazio">Nenhum material ainda.</p>'}</div>`;
+  el.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = () => compartilharMaterial(d.materiais.find((m) => String(m.id) === b.dataset.sh))));
+  el.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); toast('Link copiado.'); } catch { toast(b.dataset.cp); } }));
+  el.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`materiais/${b.dataset.rm}/apagar`, { method: 'POST' }); vistaMaterial(el); })));
+  const ba = $('#bArq', el);
+  if (ba) ba.onclick = () => folha('Novo material', `<label>Título</label><input name="titulo" required placeholder="Ex.: Apresentação ANSEHI para empresas"><label>Descrição (opcional)</label><input name="descricao"><label>Arquivo (PDF, imagem ou vídeo curto, até 25 MB)</label><input type="file" name="arq" required><div class="erroF"></div><button class="btn" style="width:100%;margin-top:12px">Enviar</button>`, null, async (fd) => {
+    const f = fd.get('arq'); if (!f || !f.size) throw new Error('Escolha o arquivo.');
+    if (f.size > 25 * 1048576) throw new Error('Arquivo maior que 25 MB.');
+    const r = await fetch('/api/materiais', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': f.type || 'application/octet-stream', 'x-titulo': encodeURIComponent(fd.get('titulo')), 'x-arquivo': encodeURIComponent(f.name), 'x-descricao': encodeURIComponent(fd.get('descricao') || '') }, body: f });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || 'Não deu para enviar.');
+    toast('Material incluído.'); vistaMaterial(el);
+  });
+  const bl = $('#bLink', el);
+  if (bl) bl.onclick = () => folha('Novo material por link', `<label>Título</label><input name="titulo" required><label>Link (Drive, Canva, vídeo…)</label><input name="link" type="url" required placeholder="https://"><label>Descrição (opcional)</label><input name="descricao"><div class="erroF"></div><button class="btn" style="width:100%;margin-top:12px">Salvar</button>`, null, async (fd) => {
+    await api('materiais', { method: 'POST', body: Object.fromEntries(fd.entries()) }); toast('Material incluído.'); vistaMaterial(el);
+  });
+}
+
+async function escolherMaterial(p, depois) {
+  const d = await api('materiais');
+  preCarregar(d.materiais);
+  if (!d.materiais.length) return toast(PRD.pode.importar ? 'Inclua o material em Prospecção › Material.' : 'Ainda não há material de apoio.');
+  folha('Enviar material', `<p class="mini" style="margin-top:0">Toque em Compartilhar e escolha o WhatsApp ou e-mail${p.contato ? ' de ' + esc(p.contato) : ''}. O envio fica registrado na ficha.</p>
+    ${d.materiais.map((m) => `<div class="linha"><div><div class="t">${esc(m.titulo)}</div><div class="s">${m.link ? 'link' : tamanho(m.tamanho)}</div></div><div class="v"><button type="button" class="btn peq" data-sh="${m.id}">Compartilhar</button></div></div>`).join('')}`, (cx) => {
+    cx.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = async () => {
+      const m = d.materiais.find((x) => String(x.id) === b.dataset.sh);
+      if (await compartilharMaterial(m)) {
+        await api(`prospeccao/${p.id}/acao`, { method: 'POST', body: { tipo: 'material', texto: m.titulo } }).catch(() => {});
+        document.querySelectorAll('.folha').forEach((x) => x.remove());
+        toast('Envio registrado.'); if (depois) depois();
+      }
+    }));
+  });
+}
+
 // ---------- Avisos de venda no celular ----------
 
 const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 async function estadoAvisos() {
-  if (!CFG.pode.avisos) return 'sem-perfil';
   if (ehIOS() && !instalado()) return 'instalar';
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'sem-suporte';
   if (Notification.permission === 'denied') return 'negado';
@@ -679,10 +1040,10 @@ async function cardAvisos(alvo, compacto) {
     instalar: 'Para receber aviso de cada venda no iPhone, primeiro instale o painel na Tela de Início (Compartilhar › Adicionar à Tela de Início) e abra por lá.',
     'sem-suporte': 'Este navegador não recebe avisos. No iPhone, use o painel instalado na Tela de Início (iOS 16.4 ou mais novo).',
     negado: 'Os avisos estão bloqueados neste aparelho. Libere em Ajustes › Notificações › Painel ANSEHI.',
-    inativo: 'Receba no celular um aviso a cada venda da Visita e do Adote, no site ou lançada pela equipe.',
-    ativo: 'Avisos de venda ativos neste aparelho.',
+    inativo: CFG.pode.avisos ? 'Receba no celular um aviso a cada venda da Visita e do Adote e, às 8h, os seus retornos de prospecção do dia.' : 'Receba no celular, às 8h, os seus retornos de prospecção do dia.',
+    ativo: 'Avisos ativos neste aparelho.',
   }[st];
-  alvo.innerHTML = `<div class="card"><div class="tit" style="margin:0 0 6px"><h3 style="font-size:17px">Avisos de venda</h3>${compacto ? '<button class="x" style="background:none;border:0;font-size:20px;color:var(--mute)" data-fechar>×</button>' : ''}</div><p style="margin:0 0 10px">${txt}</p>
+  alvo.innerHTML = `<div class="card"><div class="tit" style="margin:0 0 6px"><h3 style="font-size:17px">Avisos no celular</h3>${compacto ? '<button class="x" style="background:none;border:0;font-size:20px;color:var(--mute)" data-fechar>×</button>' : ''}</div><p style="margin:0 0 10px">${txt}</p>
     ${st === 'inativo' ? '<button class="btn" data-av="on">Ativar avisos</button>' : ''}${st === 'ativo' ? '<button class="btn sec peq" data-av="teste">Mandar aviso de teste</button> <button class="btn perigo peq" data-av="off">Desativar</button>' : ''}</div>`;
   const f = alvo.querySelector('[data-fechar]'); if (f) f.onclick = () => { localStorage.setItem('painel_avisos_fechado', '1'); alvo.innerHTML = ''; };
   alvo.querySelectorAll('[data-av]').forEach((b) => (b.onclick = async () => {

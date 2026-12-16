@@ -29,3 +29,14 @@ Cloudflare Workers Builds, projeto `ansehi-painel`, repositório `ansehi-adote`,
 ## Testes
 
 `npm test`
+
+## Prospecção ativa (CRM)
+
+Aba **Prospecção** (todos os perfis). Código em `src/prospeccao.js`, tabelas `prospects`, `prospect_eventos`, `materiais`, `materiais_partes`.
+
+- Etapas: Novo, Ligação feita, Material enviado, Interessado, Proposta, Fechado, Sem interesse (com motivo).
+- **Minha fila**: contatos de quem está usando com retorno para hoje ou atrasado. "Pegar 10" passa 10 contatos novos sem responsável para a pessoa.
+- Ligar, WhatsApp, e-mail e envio de material ficam registrados no histórico e avançam a etapa sozinhos.
+- Às 8h (Brasília) o cron avisa no celular cada pessoa dos seus retornos do dia. Todos os perfis podem ativar os avisos; aviso de venda continua só para Sócio e Operação.
+- **Importar planilha** (Sócio e Operação): Excel ou CSV, colunas reconhecidas pelo nome e conferidas antes; o resto vai para "Da planilha" na ficha. Não duplica empresa (nome + 8 últimos dígitos do telefone).
+- **Material**: arquivos de até 25 MB guardados no próprio D1 (em partes de 1 MB, porque o R2 não está ativo na conta) ou links. Cada material tem um endereço público `/m/<token>` para mandar como link.

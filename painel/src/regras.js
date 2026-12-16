@@ -23,6 +23,9 @@ export const PODE = {
   checkin: ['socio', 'operacao'],
   padrinho: ['socio', 'operacao'],
   cashback: ['socio', 'operacao'],
+  prospeccao: ['socio', 'operacao', 'vendas'],  // todos usam a aba Prospecção
+  importar: ['socio', 'operacao'],             // importar planilha de contatos e cuidar do material de apoio
+  apagarProspect: ['socio'],
 };
 
 export const CANAIS = { whatsapp: 'WhatsApp', loja: 'Loja da vinícola', evento: 'Evento', indicacao: 'Indicação', cortesia: 'Cortesia', outro: 'Outro' };
@@ -80,4 +83,27 @@ export function canalDoSite(dados) {
   if (src) return src;
   if (p.get('fbclid') || dados.fbc) return 'Facebook/Instagram sem UTM';
   return 'Direto ou outro';
+}
+
+// ---------- Prospecção ativa ----------
+export const ETAPAS = {
+  novo: 'Novo', ligacao: 'Ligação feita', material: 'Material enviado', interessado: 'Interessado',
+  proposta: 'Proposta', fechado: 'Fechado', perdido: 'Sem interesse',
+};
+export const ETAPAS_ATIVAS = ['novo', 'ligacao', 'material', 'interessado', 'proposta'];
+export const MOTIVOS = ['Preço', 'Já tem fornecedor', 'Sem verba agora', 'Fora de época', 'Não é quem decide', 'Não atende / sem contato', 'Outro'];
+
+// Chave para não duplicar empresa na importação: nome sem acento/pontuação + 8 últimos dígitos do telefone.
+export function chaveProspect(empresa, fone) {
+  const n = String(empresa || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const f = String(fone || '').replace(/\D/g, '').slice(-8);
+  return n ? `${n}|${f}` : '';
+}
+
+// Etapa depois de registrar uma ação (nunca volta etapa).
+export function etapaDepois(atual, tipo) {
+  const ordem = ['novo', 'ligacao', 'material'];
+  const alvo = tipo === 'ligacao' ? 'ligacao' : tipo === 'material' ? 'material' : null;
+  if (!alvo || !ordem.includes(atual)) return atual;
+  return ordem.indexOf(alvo) > ordem.indexOf(atual) ? alvo : atual;
 }

@@ -8,6 +8,7 @@ import {
   hojeISO, limitesMes, gerarCodigoVisita, gerarCodigoAdote, chaveDe, cashbackDe, canalDoSite,
 } from './regras.js';
 import { chavesVapid, avisar } from './push.js';
+import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -27,6 +28,8 @@ export default {
     const p = url.pathname;
     try {
       if (p.startsWith('/exportar/')) return await exportar(env, url);
+      const mat = p.match(/^\/m\/([A-Za-z0-9_-]{10,})$/);
+      if (mat) return await servirMaterial(env, mat[1]);
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       if (req.method === 'POST' && !mesmaOrigem(req, url)) return erro('Origem inválida.', 403);
 
@@ -44,7 +47,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env)]));
   },
 };
 
@@ -58,6 +61,7 @@ async function api(req, env, ctx, url, u) {
   const corpo = async () => (await req.json().catch(() => null)) || {};
 
   if (p === '/api/eu') return json({ usuario: publico(u), perfis: PERFIS, canais: CANAIS, emblemas: EMBLEMAS_CAMPO, planos: planosPublicos(), bancadas: BANCADAS, turmas: TURMAS, pode: Object.fromEntries(Object.keys(PODE).map((k) => [k, pode(u, k)])) });
+  if (p.startsWith('/api/prospeccao') || p.startsWith('/api/materiais')) return await rotasProspeccao(req, env, u, url, registrar);
   if (p === '/api/inicio') return await inicio(env, url);
 
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);
@@ -728,7 +732,6 @@ async function exportar(env, url) {
 // ---------- Avisos de venda no celular ----------
 
 async function inscrever(env, u, b) {
-  if (!pode(u, 'avisos')) return erro('Seu perfil não recebe avisos de venda.', 403);
   const endpoint = limpar(b.endpoint, 1000), p256dh = limpar(b.keys?.p256dh, 200), auth = limpar(b.keys?.auth, 100);
   if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) return erro('Inscrição inválida.');
   await env.DB.prepare(`INSERT INTO push_inscricoes (endpoint, usuario_id, p256dh, auth, criado_em) VALUES (?,?,?,?,?)

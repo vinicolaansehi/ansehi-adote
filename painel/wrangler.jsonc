@@ -6,7 +6,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/exportar/*"]
+    "run_worker_first": ["/api/*", "/exportar/*", "/m/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "ansehi-painel", "database_id": "b6e5e86d-4313-4978-805f-ffcb4027a6fa" },
