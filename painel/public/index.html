@@ -106,6 +106,8 @@ th{color:var(--mute);font-weight:500;font-size:12px}
 .sub{font-size:16px;margin:16px 2px 8px}
 .prl{align-items:center}.prA{flex:1;min-width:0;text-decoration:none;color:inherit}
 .acoesR{display:flex;gap:6px}.ic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;background:#efe6d4;color:var(--bean);text-decoration:none;font-size:18px}.ic.wa{background:#dcefdc;color:var(--ok)}
+.tag.prio{background:var(--bean);color:var(--tan);font-weight:700}
+.roteiro summary{font-weight:600;cursor:pointer}.roteiro p{font-size:14px;margin:10px 0 0}
 .tag.atraso{background:#fbe3e5;color:var(--burg);font-weight:600}.tag.hoje{background:var(--lime);color:var(--ink);font-weight:600}
 .funil{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
 .funil button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 10px;font-size:12px;color:var(--mute);text-align:left}
@@ -664,7 +666,7 @@ function formAdote() {
 
 // ---------- Prospecção ativa ----------
 
-const PR = { vista: 'fila', etapa: '', resp: '', cidade: '', segmento: '', ord: 'empresa', mostrar: 60, dias: 7 };
+const PR = { vista: 'fila', etapa: '', resp: '', cidade: '', segmento: '', prioridade: '', ord: 'empresa', mostrar: 60, dias: 7 };
 const ETAPA_COR = { novo: '', ligacao: 'pend', material: 'pend', interessado: 'site', proposta: 'eq', fechado: 'ok', perdido: 'canc' };
 let PRD = null;            // última lista carregada (etapas, motivos, equipe)
 const MAT_CACHE = {};      // arquivos já baixados, para compartilhar na hora do toque
@@ -692,7 +694,7 @@ function linhaProspect(p) {
   const tel = telLink(p), wa = waLink(p, msgApresentacao(p));
   return `<div class="linha prl"><a class="prA" href="#contato/${p.id}"><div class="t">${esc(p.empresa)}</div>
       <div class="s">${[p.cidade, p.segmento].filter(Boolean).map(esc).join(' · ')}${p.contato ? ` · ${esc(p.contato)}${p.cargo ? ' (' + esc(p.cargo) + ')' : ''}` : ''}</div>
-      ${tagEtapa(p.etapa)}${tagProximo(p)}${p.responsavel ? `<span class="tag">${esc(primeiroNome(p.responsavel))}</span>` : '<span class="tag">sem responsável</span>'}</a>
+      ${p.prioridade ? `<span class="tag prio">${esc(p.prioridade)}</span>` : ''}${tagEtapa(p.etapa)}${tagProximo(p)}${p.responsavel ? `<span class="tag">${esc(primeiroNome(p.responsavel))}</span>` : '<span class="tag">sem responsável</span>'}</a>
     <div class="v acoesR">${tel ? `<a class="ic" href="${tel}" data-lig="${p.id}" title="Ligar">☎</a>` : ''}${wa ? `<a class="ic wa" href="${wa}" target="_blank" rel="noopener" data-wa="${p.id}" title="WhatsApp">✆</a>` : ''}</div></div>`;
 }
 
@@ -700,6 +702,8 @@ function ligarLinhas(el, recarregar) {
   el.querySelectorAll('[data-lig]').forEach((a) => (a.onclick = () => setTimeout(() => registrarLigacao(Number(a.dataset.lig), recarregar), 600)));
   el.querySelectorAll('[data-wa]').forEach((a) => (a.onclick = () => api(`prospeccao/${a.dataset.wa}/acao`, { method: 'POST', body: { tipo: 'whatsapp' } }).catch(() => {})));
 }
+
+const cardRoteiro = () => (PRD?.roteiro?.length ? `<details class="card roteiro"><summary>Roteiro da ligação</summary>${PRD.roteiro.map((r) => `<p><b>${esc(r.titulo)}</b><br>${esc(r.texto)}</p>`).join('')}</details>` : '');
 
 function vistaFila(el) {
   const h = hoje();
@@ -712,6 +716,7 @@ function vistaFila(el) {
       <div class="kpi"><small>Comigo</small><b>${meus.length}</b><i>em andamento</i></div></div>
     <div class="card"><div class="barra" style="justify-content:space-between"><div><b>${PRD.semDono}</b> contato(s) novos sem responsável</div>
       ${PRD.semDono ? `<div class="barra"><select id="pgC" style="width:auto;padding:7px 10px"><option value="">Qualquer cidade</option>${PRD.cidades.map((c) => `<option>${esc(c)}</option>`).join('')}</select><button class="btn peq" id="pgB">Pegar 10</button></div>` : ''}</div></div>
+    ${cardRoteiro()}
     <h3 class="sub">Fila de hoje</h3>
     <div class="card">${fila.map(linhaProspect).join('') || '<p class="vazio">Nada para hoje. Pegue contatos novos ou veja a aba Todos.</p>'}</div>
     ${semData.length ? `<h3 class="sub">Comigo, sem data de retorno</h3><div class="card">${semData.slice(0, 30).map(linhaProspect).join('')}</div>` : ''}
@@ -726,9 +731,9 @@ function vistaTodos(el) {
   const busca = estado.busca.toLowerCase();
   let l = PRD.itens.filter((p) => (!PR.etapa || p.etapa === PR.etapa)
     && (!PR.resp || (PR.resp === 'eu' ? p.responsavel_id === EU.id : PR.resp === 'ninguem' ? !p.responsavel_id : String(p.responsavel_id) === PR.resp))
-    && (!PR.cidade || p.cidade === PR.cidade) && (!PR.segmento || p.segmento === PR.segmento)
+    && (!PR.cidade || p.cidade === PR.cidade) && (!PR.segmento || p.segmento === PR.segmento) && (!PR.prioridade || p.prioridade === PR.prioridade)
     && (!busca || [p.empresa, p.contato, p.cidade, p.segmento, p.telefone, p.email].join(' ').toLowerCase().includes(busca)));
-  const por = { empresa: null, proximo: (a, b) => (a.proximo || '9').localeCompare(b.proximo || '9'), recentes: (a, b) => (b.ultimo_contato || 0) - (a.ultimo_contato || 0) }[PR.ord];
+  const por = { empresa: null, prioridade: (a, b) => (a.prioridade || 'Z').localeCompare(b.prioridade || 'Z') || a.empresa.localeCompare(b.empresa), proximo: (a, b) => (a.proximo || '9').localeCompare(b.proximo || '9'), recentes: (a, b) => (b.ultimo_contato || 0) - (a.ultimo_contato || 0) }[PR.ord];
   if (por) l = [...l].sort(por);
   const opt = (pares, v) => pares.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
   el.innerHTML = `<div class="funil">${[['', 'Todas', PRD.total], ...Object.entries(PRD.etapas).map(([k, n]) => [k, n, PRD.contagem[k] || 0])].map(([k, n, c]) => `<button data-et="${k}" class="${PR.etapa === k ? 'on' : ''}">${esc(n)}<b>${c}</b></button>`).join('')}</div>
@@ -736,9 +741,10 @@ function vistaTodos(el) {
     <input class="busca" id="busca" placeholder="Buscar empresa, contato, cidade, telefone" value="${esc(estado.busca)}">
     <div class="g2 prF">
       <select data-pf="resp">${opt([['', 'Qualquer responsável'], ['eu', 'Comigo'], ['ninguem', 'Sem responsável'], ...PRD.equipe.filter((p) => p.id !== EU.id).map((p) => [String(p.id), p.nome])], PR.resp)}</select>
-      <select data-pf="ord">${opt([['empresa', 'Ordem alfabética'], ['proximo', 'Próximo retorno'], ['recentes', 'Contato mais recente']], PR.ord)}</select>
+      <select data-pf="ord">${opt([['empresa', 'Ordem alfabética'], ['prioridade', 'Prioridade'], ['proximo', 'Próximo retorno'], ['recentes', 'Contato mais recente']], PR.ord)}</select>
       ${PRD.cidades.length ? `<select data-pf="cidade">${opt([['', 'Todas as cidades'], ...PRD.cidades.map((c) => [c, c])], PR.cidade)}</select>` : ''}
-      ${PRD.segmentos.length ? `<select data-pf="segmento">${opt([['', 'Todos os segmentos'], ...PRD.segmentos.map((c) => [c, c])], PR.segmento)}</select>` : ''}</div>
+      ${PRD.segmentos.length ? `<select data-pf="segmento">${opt([['', 'Todos os segmentos'], ...PRD.segmentos.map((c) => [c, c])], PR.segmento)}</select>` : ''}
+      ${PRD.prioridades.length ? `<select data-pf="prioridade">${opt([['', 'Qualquer prioridade'], ...PRD.prioridades.map((c) => [c, 'Prioridade ' + c])], PR.prioridade)}</select>` : ''}</div>
     <p class="mini resumo">${l.length} contato(s)</p>
     <div class="card">${l.slice(0, PR.mostrar).map(linhaProspect).join('') || `<p class="vazio">${PRD.total ? 'Nenhum contato com esses filtros.' : 'Nenhum contato ainda. Importe a planilha ou inclua um contato.'}</p>`}
       ${l.length > PR.mostrar ? '<button class="btn sec" id="bMais" style="width:100%;margin-top:8px">Mostrar mais</button>' : ''}</div>`;
@@ -769,11 +775,13 @@ async function telaContato(el, id) {
   const extras = Object.entries(p.extras || {});
   el.innerHTML = `<p style="margin:0 0 10px"><a href="#prospeccao">‹ Prospecção</a></p>
     <div class="card"><div class="tit" style="margin:0"><div><h2 style="font-size:21px">${esc(p.empresa)}</h2>
-      <div class="s mini">${[p.cidade, p.segmento].filter(Boolean).map(esc).join(' · ')}</div></div>${tagEtapa(p.etapa)}</div>
+      <div class="s mini">${[p.cidade, p.segmento, p.prioridade && 'Prioridade ' + p.prioridade].filter(Boolean).map(esc).join(' · ')}</div></div>${tagEtapa(p.etapa)}</div>
       ${p.contato ? `<p style="margin:10px 0 0"><b>${esc(p.contato)}</b>${p.cargo ? ' · ' + esc(p.cargo) : ''}</p>` : ''}
+      ${p.extras?.['Quem procurar'] || p.extras?.['Oferta inicial ANSEHI'] ? `<p class="mini" style="margin:8px 0 0;color:var(--ink)">${p.extras['Quem procurar'] ? `<b>Procurar:</b> ${esc(p.extras['Quem procurar'])}<br>` : ''}${p.extras['Oferta inicial ANSEHI'] ? `<b>Oferta inicial:</b> ${esc(p.extras['Oferta inicial ANSEHI'])}` : ''}</p>` : ''}
       <p class="mini" style="margin:6px 0 0">${[p.telefone && esc(p.telefone), p.email && `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`, p.instagram && esc(p.instagram), p.site && `<a href="${esc(/^https?:/.test(p.site) ? p.site : 'https://' + p.site)}" target="_blank" rel="noopener">site</a>`].filter(Boolean).join(' · ')}</p>
       <div class="rapidos">${tel ? `<a class="btn" href="${tel}" id="aLig">☎ Ligar</a>` : ''}${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener" id="aWa">✆ WhatsApp</a>` : ''}
         <button class="btn sec" id="bMat">Enviar material</button><button class="btn sec" id="bNota">Anotar</button>${p.email ? `<a class="btn sec" href="mailto:${esc(p.email)}" id="aMail">E-mail</a>` : ''}</div></div>
+    ${cardRoteiro()}
     <div class="card"><label style="margin-top:0">Etapa</label><select id="cEt">${Object.entries(PRD.etapas).map(([k, n]) => `<option value="${k}" ${p.etapa === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
       ${p.etapa === 'perdido' && p.motivo ? `<p class="mini">Motivo: ${esc(p.motivo)}</p>` : ''}
       <label>Próximo contato</label><input type="date" id="cPx" value="${esc(p.proximo || '')}">
@@ -839,16 +847,17 @@ function formContato(p, depois) {
 
 // ---------- Importar planilha ----------
 
-const CAMPOS_PR = { empresa: 'Empresa', cidade: 'Cidade', segmento: 'Segmento', contato: 'Nome do contato', cargo: 'Cargo', telefone: 'Telefone', whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Instagram', site: 'Site', obs: 'Observações' };
+const CAMPOS_PR = { empresa: 'Empresa', cidade: 'Cidade', segmento: 'Segmento', prioridade: 'Prioridade', contato: 'Nome do contato', cargo: 'Cargo', telefone: 'Telefone', whatsapp: 'WhatsApp', email: 'E-mail', instagram: 'Instagram', site: 'Site', obs: 'Observações' };
 const SINONIMOS = {
-  empresa: ['empresa', 'nome da empresa', 'razao social', 'nome fantasia', 'empresa ou marca', 'cliente', 'organizacao', 'nome'],
+  empresa: ['empresa', 'empresa / organizacao', 'nome da empresa', 'razao social', 'nome fantasia', 'empresa ou marca', 'cliente', 'organizacao', 'nome'],
   cidade: ['cidade', 'municipio', 'localidade', 'local', 'cidade/uf'],
   segmento: ['segmento', 'setor', 'ramo', 'categoria', 'mercado', 'tipo', 'atividade'],
-  contato: ['contato', 'nome do contato', 'responsavel', 'decisor', 'pessoa', 'nome publico'],
+  contato: ['contato', 'nome do contato', 'decisor', 'pessoa', 'nome publico', 'pessoa citada publicamente'],
   cargo: ['cargo', 'funcao'],
-  telefone: ['telefone', 'telefones', 'fone', 'tel', 'celular', 'telefone publico', 'contato telefonico'],
+  prioridade: ['prioridade', 'prio', 'classificacao'],
+  telefone: ['telefone', 'telefone principal', 'telefones', 'fone', 'tel', 'celular', 'telefone publico', 'contato telefonico'],
   whatsapp: ['whatsapp', 'whats', 'zap', 'wpp'],
-  email: ['email', 'e-mail', 'e mail', 'email publico', 'e-mail publico'],
+  email: ['email', 'e-mail', 'e-mail publico', 'e mail', 'email publico'],
   instagram: ['instagram', 'insta', '@'],
   site: ['site', 'website', 'url', 'pagina'],
   obs: ['observacoes', 'observacao', 'obs', 'notas', 'comentarios'],

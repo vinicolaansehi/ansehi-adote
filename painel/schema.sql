@@ -99,11 +99,12 @@ CREATE TABLE IF NOT EXISTS avisos_enviados (
 );
 
 -- ---------- Prospecção ativa (CRM) ----------
+-- Coluna prioridade incluída em 16/12/2026 (produção: ALTER TABLE prospects ADD COLUMN prioridade TEXT).
 -- Etapas: novo, ligacao, material, interessado, proposta, fechado, perdido (ETAPAS em src/regras.js).
 CREATE TABLE IF NOT EXISTS prospects (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   empresa TEXT NOT NULL,
-  cidade TEXT, segmento TEXT, contato TEXT, cargo TEXT,
+  cidade TEXT, segmento TEXT, prioridade TEXT, contato TEXT, cargo TEXT,
   telefone TEXT, whatsapp TEXT, email TEXT, instagram TEXT, site TEXT,
   etapa TEXT NOT NULL DEFAULT 'novo',
   responsavel_id INTEGER,

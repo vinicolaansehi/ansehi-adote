@@ -13,7 +13,7 @@ const pode = (u, acao) => PODE[acao].includes(u.perfil);
 
 const PARTE = 1_000_000;          // bytes por linha de materiais_partes (limite de linha do D1 é 2 MB)
 const MAX_ARQUIVO = 25 * 1024 * 1024;
-const CAMPOS = ['empresa', 'cidade', 'segmento', 'contato', 'cargo', 'telefone', 'whatsapp', 'email', 'instagram', 'site', 'obs'];
+const CAMPOS = ['empresa', 'cidade', 'segmento', 'prioridade', 'contato', 'cargo', 'telefone', 'whatsapp', 'email', 'instagram', 'site', 'obs'];
 
 // Celular brasileiro (DDD + 9 + 8 dígitos) vira WhatsApp.
 function whatsDe(tel) {
@@ -70,11 +70,12 @@ export async function rotasProspeccao(req, env, u, url, registrar) {
 
 async function listar(env, u, url) {
   const hoje = hojeISO();
-  const [{ results }, { results: equipe }] = await Promise.all([
-    env.DB.prepare(`SELECT p.id, p.empresa, p.cidade, p.segmento, p.contato, p.cargo, p.telefone, p.whatsapp, p.email, p.etapa, p.responsavel_id,
+  const [{ results }, { results: equipe }, roteiro] = await Promise.all([
+    env.DB.prepare(`SELECT p.id, p.empresa, p.cidade, p.segmento, p.prioridade, p.contato, p.cargo, p.telefone, p.whatsapp, p.email, p.etapa, p.responsavel_id,
         p.proximo, p.motivo, p.ultimo_contato, p.atualizado_em, us.nome AS responsavel
       FROM prospects p LEFT JOIN usuarios us ON us.id = p.responsavel_id ORDER BY p.empresa COLLATE NOCASE LIMIT 5000`).all(),
     env.DB.prepare('SELECT id, nome FROM usuarios WHERE ativo = 1 ORDER BY nome').all(),
+    env.DB.prepare("SELECT valor FROM config WHERE chave = 'roteiro_prospeccao'").first(),
   ]);
   const contagem = Object.fromEntries(Object.keys(ETAPAS).map((k) => [k, 0]));
   results.forEach((r) => { contagem[r.etapa] = (contagem[r.etapa] || 0) + 1; });
@@ -82,7 +83,7 @@ async function listar(env, u, url) {
   const unicos = (k) => [...new Set(results.map((r) => r[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return json({
     hoje, itens: results, contagem, fila, total: results.length, semDono: results.filter((r) => !r.responsavel_id && r.etapa === 'novo').length,
-    equipe, cidades: unicos('cidade'), segmentos: unicos('segmento'), etapas: ETAPAS, ativas: ETAPAS_ATIVAS, motivos: MOTIVOS,
+    equipe, roteiro: roteiro ? JSON.parse(roteiro.valor) : [], prioridades: unicos('prioridade'), cidades: unicos('cidade'), segmentos: unicos('segmento'), etapas: ETAPAS, ativas: ETAPAS_ATIVAS, motivos: MOTIVOS,
     pode: { importar: pode(u, 'importar'), apagar: pode(u, 'apagarProspect') },
   });
 }
@@ -96,6 +97,7 @@ async function ficha(env, id) {
 
 function linhaDe(b) {
   const r = Object.fromEntries(CAMPOS.map((k) => [k, limpar(b[k], k === 'obs' ? 2000 : 200)]));
+  r.prioridade = r.prioridade ? r.prioridade.toUpperCase().slice(0, 1) : null;
   r.telefone = limpar(b.telefone, 60);
   r.whatsapp = whatsDe(b.whatsapp) || whatsDe(b.telefone);
   return r;
@@ -178,7 +180,7 @@ async function pegar(env, u, b) {
   const n = Math.min(50, Math.max(1, Number(b.n) || 10));
   const filtro = limpar(b.cidade) ? ' AND cidade = ?' : '';
   const binds = limpar(b.cidade) ? [limpar(b.cidade)] : [];
-  const { results } = await env.DB.prepare(`SELECT id FROM prospects WHERE responsavel_id IS NULL AND etapa = 'novo'${filtro} ORDER BY id LIMIT ?`).bind(...binds, n).all();
+  const { results } = await env.DB.prepare(`SELECT id FROM prospects WHERE responsavel_id IS NULL AND etapa = 'novo'${filtro} ORDER BY COALESCE(prioridade, 'Z'), id LIMIT ?`).bind(...binds, n).all();
   if (!results.length) return erro('Não há contatos novos sem responsável.');
   const hoje = hojeISO(), agora = Date.now();
   await env.DB.batch(results.map((r) => env.DB.prepare('UPDATE prospects SET responsavel_id = ?, proximo = ?, atualizado_em = ? WHERE id = ? AND responsavel_id IS NULL').bind(u.id, hoje, agora, r.id)));
