@@ -21,6 +21,7 @@
     "VISITA_INICIO": "2027-01-02",
     "VISITA_DIAS_SEMANA": "6"
   },
+  "rules": [{ "type": "Data", "globs": ["**/*.pdf"], "fallthrough": true }],
   "keep_vars": true,
   "observability": { "enabled": true }
 }

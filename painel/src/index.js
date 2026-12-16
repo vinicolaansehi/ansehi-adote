@@ -9,6 +9,7 @@ import {
 } from './regras.js';
 import { chavesVapid, avisar } from './push.js';
 import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
+import { semearMateriais } from './materiais-iniciais.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -47,7 +48,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env)]));
   },
 };
 
