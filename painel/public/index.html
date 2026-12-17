@@ -1167,8 +1167,9 @@ async function telaInfluencia(el) {
   el.innerHTML = `<div class="kpis">
       <div class="kpi"><small>Perfis mapeados</small><b>${L.length}</b><i>${conta((e) => e.prioridade === 'A')} na primeira onda</i></div>
       <div class="kpi"><small>Convites enviados</small><b>${conta((e) => e.etapa !== 'abordar')}</b><i>${conta((e) => e.etapa === 'conversando')} conversando</i></div>
-      <div class="kpi"><small>Aceitaram</small><b>${conta((e) => e.etapa === 'aceitou')}</b><i>meta: 40 embaixadores</i></div>
+      <div class="kpi"><small>Aceitaram</small><b>${conta((e) => e.etapa === 'aceitou')}</b><i>meta: 50 até 31/01</i></div>
       <div class="kpi"><small>Por pessoa</small><b style="font-size:16px">${Object.entries(EMB.responsaveis).map(([k, n]) => `${esc(n)} ${conta((e) => e.responsavel === k)}`).join(' · ')}</b></div></div>
+    <button type="button" class="btn" id="eNovo" style="width:100%;margin-bottom:10px">+ Adicionar influenciador</button>
     <div class="seg" id="sQuem" style="margin-bottom:10px">${[['', 'Todos'], ...Object.entries(EMB.responsaveis)].map(([k, n]) => `<button data-q="${k}" class="${filtroEmb.quem === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
     ${filtroEmb.quem ? `<div class="card" style="background:#f8f1e4"><b>Jeito de abordar de ${esc(EMB.responsaveis[filtroEmb.quem])}</b><p style="margin:4px 0 0">${esc(JEITO_EMB[filtroEmb.quem].dica)}</p></div>` : ''}
     <div class="g2"><select id="fEt"><option value="">Todas as etapas</option>${op(EMB.etapas, filtroEmb.etapa)}</select><select id="fEi"><option value="">Todos os eixos</option>${op(EIXOS_EMB, filtroEmb.eixo)}</select></div>
@@ -1179,12 +1180,28 @@ async function telaInfluencia(el) {
         <div><span class="tag">${esc((EIXOS_EMB[e.eixo] || [e.eixo])[0])}</span>${e.prioridade === 'A' ? '<span class="tag ok">1ª onda</span>' : ''}${e.tipo === 'parceiro' ? '<span class="tag pend">parceria</span>' : ''}<span class="tag eq">${esc(EMB.responsaveis[e.responsavel] || '')}</span>${e.etapa !== 'abordar' ? `<span class="tag site">${esc(EMB.etapas[e.etapa])}</span>` : ''}</div></div>
         <div class="v"><div>${esc(e.seguidores || '')}</div><div class="s">${e.engajamento ? esc(e.engajamento) + ' eng.' : ''}</div></div></div>`).join('') || '<p class="vazio">Nenhum perfil com esses filtros.</p>'}</div>`;
   const re = () => telaInfluencia(el);
+  $('#eNovo', el).onclick = () => novoEmb(re);
   el.querySelectorAll('#sQuem button').forEach((b) => (b.onclick = () => { filtroEmb.quem = b.dataset.q; re(); }));
   $('#fEt', el).onchange = (ev) => { filtroEmb.etapa = ev.target.value; re(); };
   $('#fEi', el).onchange = (ev) => { filtroEmb.eixo = ev.target.value; re(); };
   $('#fPr', el).onchange = (ev) => { filtroEmb.prio = ev.target.value; re(); };
   $('#fBu', el).onchange = (ev) => { filtroEmb.busca = ev.target.value; re(); };
   el.querySelectorAll('[data-emb]').forEach((r) => (r.onclick = () => fichaEmb(EMB.lista.find((e) => e.id === Number(r.dataset.emb)), re)));
+}
+
+function novoEmb(depois) {
+  const op = (obj, v) => Object.entries(obj).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(Array.isArray(n) ? n[0] : n)}</option>`).join('');
+  const eu = primeiroNome(EU.nome).toLowerCase();
+  folha('Adicionar influenciador', `<label>Nome</label><input name="nome" required placeholder="Nome da pessoa ou do perfil">
+    <div class="g2"><div><label>Instagram</label><input name="instagram" placeholder="@perfil"></div><div><label>Cidade</label><input name="cidade"></div></div>
+    <div class="g2"><div><label>Eixo</label><select name="eixo">${op(EIXOS_EMB, 'vinho')}</select></div><div><label>Quem aborda</label><select name="responsavel">${op(EMB.responsaveis, EMB.responsaveis[eu] ? eu : 'gustavo')}</select></div></div>
+    <div class="g2"><div><label>Tipo</label><select name="tipo"><option value="embaixador">Embaixador</option><option value="parceiro">Parceria (página, agência)</option></select></div><div><label>Onda</label><select name="prioridade"><option value="A">Primeira onda</option><option value="B" selected>Depois</option></select></div></div>
+    <div class="g2"><div><label>WhatsApp</label><input name="whatsapp" inputmode="tel" placeholder="31 99999-9999"></div><div><label>E-mail</label><input name="email" type="email"></div></div>
+    <div class="g2"><div><label>Seguidores</label><input name="seguidores"></div><div><label>Engajamento</label><input name="engajamento"></div></div>
+    <label>Mini bio</label><textarea name="bio" placeholder="Do que a pessoa fala"></textarea>
+    <label>Anotações</label><textarea name="obs" placeholder="Quem indicou, observações"></textarea>
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:14px">Adicionar</button>`, null,
+  async (fd) => { await api('embaixadores', { method: 'POST', body: Object.fromEntries(['nome', 'instagram', 'cidade', 'eixo', 'responsavel', 'tipo', 'prioridade', 'whatsapp', 'email', 'seguidores', 'engajamento', 'bio', 'obs'].map((k) => [k, fd.get(k)])) }); toast('Adicionado à lista.'); depois(); });
 }
 
 function fichaEmb(e, depois) {
@@ -1213,8 +1230,10 @@ function fichaEmb(e, depois) {
     <div class="g2"><div><label>Seguidores (conferido)</label><input name="seguidores" value="${esc(e.seguidores || '')}"></div><div><label>Engajamento</label><input name="engajamento" value="${esc(e.engajamento || '')}"></div></div>
     <label>Instagram</label><input name="instagram" value="${esc(e.instagram || '')}" placeholder="@perfil">
     <label>Anotações</label><textarea name="obs">${esc(e.obs || '')}</textarea>
+    <button type="button" class="btn sec peq" id="eDel" style="margin-top:14px;color:#a3242c">Excluir da lista</button>
     <div class="erroF"></div><button class="btn" style="width:100%;margin-top:14px">Salvar</button>`,
-  (cx) => { $('#eCop', cx).onclick = async () => { try { await navigator.clipboard.writeText($('#eMsg', cx).value); toast('Convite copiado. Cole na DM do Instagram.'); } catch { $('#eMsg', cx).select(); } }; },
+  (cx) => { $('#eDel', cx).onclick = (ev) => confirmar(ev.currentTarget, async () => { await api('embaixadores/' + e.id, { method: 'DELETE' }); document.querySelectorAll('.folha').forEach((x) => x.remove()); toast('Excluído da lista.'); depois(); });
+    $('#eCop', cx).onclick = async () => { try { await navigator.clipboard.writeText($('#eMsg', cx).value); toast('Convite copiado. Cole na DM do Instagram.'); } catch { $('#eMsg', cx).select(); } }; },
   async (fd) => { await api('embaixadores/' + e.id, { method: 'POST', body: Object.fromEntries(['etapa', 'responsavel', 'whatsapp', 'email', 'seguidores', 'engajamento', 'instagram', 'obs'].map((k) => [k, fd.get(k)])) }); toast('Salvo.'); depois(); });
 }
 
