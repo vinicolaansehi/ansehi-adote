@@ -26,6 +26,7 @@ export const PODE = {
   prospeccao: ['socio', 'operacao', 'vendas'],  // todos usam a aba Prospecção
   importar: ['socio', 'operacao'],             // importar planilha de contatos e cuidar do material de apoio
   apagarProspect: ['socio'],
+  embaixadores: ['socio', 'operacao'],       // aba Influência (programa Embaixadores ANSEHI)
 };
 
 export const CANAIS = { whatsapp: 'WhatsApp', loja: 'Loja da vinícola', evento: 'Evento', indicacao: 'Indicação', cortesia: 'Cortesia', outro: 'Outro' };
@@ -107,3 +108,7 @@ export function etapaDepois(atual, tipo) {
   if (!alvo || !ordem.includes(atual)) return atual;
   return ordem.indexOf(alvo) > ordem.indexOf(atual) ? alvo : atual;
 }
+
+// Programa Embaixadores ANSEHI (17/12/2026).
+export const ETAPAS_EMB = { abordar: 'A abordar', convidado: 'Convite enviado', conversando: 'Conversando', aceitou: 'Aceitou', recusou: 'Recusou' };
+export const RESPONSAVEIS_EMB = { gustavo: 'Gustavo', henrique: 'Henrique', silvia: 'Silvia' };
