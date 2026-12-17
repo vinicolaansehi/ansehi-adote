@@ -10,6 +10,7 @@ import {
 import { chavesVapid, avisar } from './push.js';
 import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
 import { semearMateriais } from './materiais-iniciais.js';
+import { rotasEmbaixadores } from './embaixadores.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -63,6 +64,7 @@ async function api(req, env, ctx, url, u) {
 
   if (p === '/api/eu') return json({ usuario: publico(u), perfis: PERFIS, canais: CANAIS, emblemas: EMBLEMAS_CAMPO, planos: planosPublicos(), bancadas: BANCADAS, turmas: TURMAS, pode: Object.fromEntries(Object.keys(PODE).map((k) => [k, pode(u, k)])) });
   if (p.startsWith('/api/prospeccao') || p.startsWith('/api/materiais')) return await rotasProspeccao(req, env, u, url, registrar);
+  if (p.startsWith('/api/embaixadores')) return await rotasEmbaixadores(req, env, u, url, registrar);
   if (p === '/api/inicio') return await inicio(env, url);
 
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);

@@ -151,3 +151,19 @@ CREATE TABLE IF NOT EXISTS materiais_partes (
   dados BLOB NOT NULL,
   PRIMARY KEY (material_id, n)
 );
+
+-- Programa Embaixadores ANSEHI (influenciadores). Incluída em 17/12/2026; carga inicial em embaixadores-seed.sql.
+-- Etapas: abordar, convidado, conversando, aceitou, recusou (ETAPAS_EMB em src/regras.js).
+-- responsavel: gustavo, henrique ou silvia. prioridade: A (primeira onda) ou B. tipo: embaixador ou parceiro.
+CREATE TABLE IF NOT EXISTS embaixadores (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nome TEXT NOT NULL,
+  instagram TEXT, whatsapp TEXT, email TEXT,
+  cidade TEXT, eixo TEXT,
+  seguidores TEXT, engajamento TEXT, fonte TEXT,
+  bio TEXT,
+  responsavel TEXT, prioridade TEXT, tipo TEXT,
+  etapa TEXT NOT NULL DEFAULT 'abordar',
+  obs TEXT,
+  atualizado_em INTEGER NOT NULL
+);

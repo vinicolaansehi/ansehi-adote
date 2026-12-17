@@ -256,10 +256,10 @@ async function telaConvite(token) {
 
 // ---------- Casca ----------
 
-const ABAS = [['inicio', '◎', 'Início'], ['visita', '◷', 'Visita'], ['adote', '❦', 'Adote'], ['prospeccao', '☏', 'Prospecção'], ['padrinhos', '♥', 'Padrinhos'], ['mais', '≡', 'Mais']];
+const ABAS = [['inicio', '◎', 'Início'], ['visita', '◷', 'Visita'], ['adote', '❦', 'Adote'], ['prospeccao', '☏', 'Prospecção'], ['influencia', '✦', 'Influência'], ['padrinhos', '♥', 'Padrinhos'], ['mais', '≡', 'Mais']];
 function casca() {
   $('#app').innerHTML = `<header><img src="/img/logo.png" alt="ANSEHI"><h1 id="titulo">Painel</h1><div class="quem">${esc(EU.nome)}<br>${esc(CFG.perfis[EU.perfil])}</div></header>
-    <nav class="abas">${ABAS.map(([id, ic, nome]) => `<a href="#${id}" data-aba="${id}"><b>${ic}</b>${nome}</a>`).join('')}</nav>
+    <nav class="abas">${ABAS.filter(([id]) => id !== 'influencia' || CFG.pode.embaixadores).map(([id, ic, nome]) => `<a href="#${id}" data-aba="${id}"><b>${ic}</b>${nome}</a>`).join('')}</nav>
     <main id="conteudo"></main><button class="fab" id="fab">+ Lançar venda</button>`;
   $('#fab').onclick = escolherLancamento;
 }
@@ -269,7 +269,7 @@ async function rotear() {
   const h = location.hash.slice(1) || 'inicio';
   const [aba, arg] = h.split('/');
   rotaAtual = h;
-  const fab = $('#fab'); if (fab) fab.style.display = ['prospeccao', 'contato'].includes(aba) ? 'none' : '';
+  const fab = $('#fab'); if (fab) fab.style.display = ['prospeccao', 'contato', 'influencia'].includes(aba) ? 'none' : '';
   document.querySelectorAll('nav.abas a').forEach((a) => a.classList.toggle('on', a.dataset.aba === (aba === 'padrinho' ? 'padrinhos' : aba === 'contato' ? 'prospeccao' : ['equipe', 'datas', 'historico', 'exportar'].includes(aba) ? 'mais' : aba)));
   const el = $('#conteudo');
   el.innerHTML = '<p class="vazio">Carregando…</p>';
@@ -282,6 +282,7 @@ async function rotear() {
     else if (aba === 'padrinho') await telaPadrinho(el, Number(arg));
     else if (aba === 'prospeccao') await telaProspeccao(el);
     else if (aba === 'contato') await telaContato(el, Number(arg));
+    else if (aba === 'influencia') await telaInfluencia(el);
     else if (aba === 'mais') telaMais(el);
     else if (aba === 'equipe') await telaEquipe(el);
     else if (aba === 'historico') await telaHistorico(el);
@@ -1118,6 +1119,103 @@ async function telaHistorico(el) {
   titulo('Histórico');
   const d = await api('historico');
   el.innerHTML = `<div class="card">${d.historico.map((h) => `<div class="linha"><div><div><b>${esc(h.usuario)}</b> ${esc(h.acao)} ${esc(h.alvo || '')}</div><div class="s">${quando(h.em)}</div></div></div>`).join('') || '<p class="vazio">Nada ainda.</p>'}</div>`;
+}
+
+// ---------- Embaixadores ANSEHI (aba Influência) ----------
+
+const EIXOS_EMB = {
+  vinho: ['Vinho e enoturismo', 'Você vai provar nosso Alvarinho, Rosé e Cabernet Franc no meio do vinhedo e ver de perto uma vinícola de montanha sendo construída.'],
+  casal: ['Casal e romance', 'A visita termina com vocês dois escrevendo na rolha e deixando o registro no nosso Marco Fundador.'],
+  festas: ['Festas, rolês e agenda', 'Além da visita, embaixador fica sabendo antes das nossas edições especiais, como o Entardecer.'],
+  'bate-volta': ['Bate-volta e turismo econômico', 'É um dia inteiro nas montanhas de Ouro Preto, a cerca de 120 km de BH, e criança até 5 anos não paga.'],
+  achadinhos: ['Achadinhos e promoções', 'Você ainda ganha um cupom com o seu nome para o seu público vir conhecer pagando menos.'],
+  gastronomia: ['Gastronomia e comida mineira', 'Tem Mesa Farta com queijos artesanais, charcutaria e pães, com reposição, e degustação harmonizada.'],
+  historia: ['História e turismo cultural', 'A ANSEHI quer ser parte da história de Ouro Preto, e quem vem agora fica registrado no Marco Fundador.'],
+  familia: ['Família e maternidade', 'Criança até 5 anos não paga e a alimentação infantil é à vontade.'],
+  natureza: ['Natureza, trilhas e fotografia', 'O vinhedo fica a cerca de 1.100 m de altitude, com mirante e pôr do sol nas montanhas.'],
+  interior: ['Perfis locais do interior', 'Somos vizinhos: a vinícola fica em Santa Rita de Ouro Preto e queremos quem conhece a região contando essa história.'],
+  negocios: ['Negócios e RH', 'Além da visita, você conhece os formatos que fazemos para empresas, como o Entardecer.'],
+  'viagem-mg': ['Viagem por Minas', 'A ANSEHI é a vinícola das montanhas de Ouro Preto, um novo motivo para viajar por Minas.'],
+  'comida-mg': ['Comida e jeito mineiro', 'Tem Mesa Farta com queijos artesanais e o jeito mineiro de receber, no meio do vinhedo.'],
+};
+const JEITO_EMB = {
+  gustavo: { quem: 'Gustavo, sócio da Vinícola ANSEHI', dica: 'Fale como anfitrião e como quem também cria conteúdo: proponha gravar juntos no dia da visita, conte a energia dos eventos e do Reel em collab. Tom leve, de igual para igual.' },
+  henrique: { quem: 'Henrique, sócio da Vinícola ANSEHI', dica: 'Tom objetivo e de negócio: apresente o programa como parceria de longo prazo, com comissão paga todo mês e regras claras. Com agências, páginas e instituições, fale de parceria comercial.' },
+  silvia: { quem: 'Silvia, sommelier da Vinícola ANSEHI', dica: 'Fale como sommelier e anfitriã: convide para uma degustação guiada por você, conte dos vinhos e da videira com o nome da pessoa. Conduza a conversa com calma até o sim; quando ela responder, já proponha a data.' },
+};
+let EMB = null;
+const filtroEmb = { quem: null, etapa: '', eixo: '', prio: '', busca: '' };
+const igUrl = (h) => 'https://www.instagram.com/' + encodeURIComponent(h) + '/';
+
+function conviteEmb(e) {
+  const j = JEITO_EMB[e.responsavel] || JEITO_EMB.gustavo;
+  const nome = primeiroNome(e.nome.replace(/\(.*\)/, '')) || 'tudo bem';
+  if (e.tipo === 'parceiro') return `Olá! Aqui é ${e.responsavel === 'silvia' ? 'a' : 'o'} ${j.quem}, em Santa Rita de Ouro Preto. Acompanhamos o trabalho de vocês e queremos conversar sobre uma parceria com a nossa Visita Fundadora: degustação harmonizada no vinhedo, Mesa Farta e mirante nas montanhas de Ouro Preto. Podemos marcar uma conversa?`;
+  const gancho = (EIXOS_EMB[e.eixo] || [])[1] || '';
+  return `Oi, ${nome}! Aqui é ${e.responsavel === 'silvia' ? 'a' : 'o'} ${j.quem}, em Santa Rita de Ouro Preto. Acompanho seu perfil e [detalhe real de um post recente]. Estamos formando o grupo de Embaixadores ANSEHI: pessoas que vão acompanhar a vinícola nascer de perto. Quem entra ganha uma videira no nosso vinhedo, com placa e o seu nome, acompanha ela pelo nosso app e vem viver a Visita Fundadora com quem quiser trazer. Não é uma publi avulsa, é fazer parte da nossa história desde o começo. ${gancho} Posso te mandar o convite completo?`;
+}
+
+async function telaInfluencia(el) {
+  titulo('Embaixadores');
+  EMB = await api('embaixadores');
+  if (filtroEmb.quem === null) { const k = primeiroNome(EU.nome).toLowerCase(); filtroEmb.quem = EMB.responsaveis[k] ? k : ''; }
+  const L = EMB.lista;
+  const conta = (f) => L.filter(f).length;
+  const vis = L.filter((e) => (!filtroEmb.quem || e.responsavel === filtroEmb.quem) && (!filtroEmb.etapa || e.etapa === filtroEmb.etapa) && (!filtroEmb.eixo || e.eixo === filtroEmb.eixo) && (!filtroEmb.prio || e.prioridade === filtroEmb.prio)
+    && (!filtroEmb.busca || `${e.nome} ${e.instagram} ${e.cidade}`.toLowerCase().includes(filtroEmb.busca.toLowerCase())));
+  const op = (obj, v) => Object.entries(obj).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(Array.isArray(n) ? n[0] : n)}</option>`).join('');
+  el.innerHTML = `<div class="kpis">
+      <div class="kpi"><small>Perfis mapeados</small><b>${L.length}</b><i>${conta((e) => e.prioridade === 'A')} na primeira onda</i></div>
+      <div class="kpi"><small>Convites enviados</small><b>${conta((e) => e.etapa !== 'abordar')}</b><i>${conta((e) => e.etapa === 'conversando')} conversando</i></div>
+      <div class="kpi"><small>Aceitaram</small><b>${conta((e) => e.etapa === 'aceitou')}</b><i>meta: 40 embaixadores</i></div>
+      <div class="kpi"><small>Por pessoa</small><b style="font-size:16px">${Object.entries(EMB.responsaveis).map(([k, n]) => `${esc(n)} ${conta((e) => e.responsavel === k)}`).join(' · ')}</b></div></div>
+    <div class="seg" id="sQuem" style="margin-bottom:10px">${[['', 'Todos'], ...Object.entries(EMB.responsaveis)].map(([k, n]) => `<button data-q="${k}" class="${filtroEmb.quem === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
+    ${filtroEmb.quem ? `<div class="card" style="background:#f8f1e4"><b>Jeito de abordar de ${esc(EMB.responsaveis[filtroEmb.quem])}</b><p style="margin:4px 0 0">${esc(JEITO_EMB[filtroEmb.quem].dica)}</p></div>` : ''}
+    <div class="g2"><select id="fEt"><option value="">Todas as etapas</option>${op(EMB.etapas, filtroEmb.etapa)}</select><select id="fEi"><option value="">Todos os eixos</option>${op(EIXOS_EMB, filtroEmb.eixo)}</select></div>
+    <div class="g2" style="margin-top:8px"><select id="fPr"><option value="">Todas as ondas</option><option value="A" ${filtroEmb.prio === 'A' ? 'selected' : ''}>Primeira onda</option><option value="B" ${filtroEmb.prio === 'B' ? 'selected' : ''}>Depois</option></select><input id="fBu" placeholder="Buscar nome, @ ou cidade" value="${esc(filtroEmb.busca)}"></div>
+    <p class="mini" style="margin:10px 0">Seguidores e engajamento vêm de rankings e reportagens públicas e podem estar desatualizados: confira no perfil antes de abordar e corrija na ficha.</p>
+    <div class="card">${vis.map((e) => `<div class="linha" data-emb="${e.id}" style="cursor:pointer"><div><div class="t">${esc(e.nome)}</div>
+        <div class="s">${e.instagram ? '@' + esc(e.instagram) : 'perfil a localizar'} · ${esc(e.cidade || '')}</div>
+        <div><span class="tag">${esc((EIXOS_EMB[e.eixo] || [e.eixo])[0])}</span>${e.prioridade === 'A' ? '<span class="tag ok">1ª onda</span>' : ''}${e.tipo === 'parceiro' ? '<span class="tag pend">parceria</span>' : ''}<span class="tag eq">${esc(EMB.responsaveis[e.responsavel] || '')}</span>${e.etapa !== 'abordar' ? `<span class="tag site">${esc(EMB.etapas[e.etapa])}</span>` : ''}</div></div>
+        <div class="v"><div>${esc(e.seguidores || '')}</div><div class="s">${e.engajamento ? esc(e.engajamento) + ' eng.' : ''}</div></div></div>`).join('') || '<p class="vazio">Nenhum perfil com esses filtros.</p>'}</div>`;
+  const re = () => telaInfluencia(el);
+  el.querySelectorAll('#sQuem button').forEach((b) => (b.onclick = () => { filtroEmb.quem = b.dataset.q; re(); }));
+  $('#fEt', el).onchange = (ev) => { filtroEmb.etapa = ev.target.value; re(); };
+  $('#fEi', el).onchange = (ev) => { filtroEmb.eixo = ev.target.value; re(); };
+  $('#fPr', el).onchange = (ev) => { filtroEmb.prio = ev.target.value; re(); };
+  $('#fBu', el).onchange = (ev) => { filtroEmb.busca = ev.target.value; re(); };
+  el.querySelectorAll('[data-emb]').forEach((r) => (r.onclick = () => fichaEmb(EMB.lista.find((e) => e.id === Number(r.dataset.emb)), re)));
+}
+
+function fichaEmb(e, depois) {
+  const j = JEITO_EMB[e.responsavel] || JEITO_EMB.gustavo;
+  const eixo = EIXOS_EMB[e.eixo] || [e.eixo, ''];
+  const msg = conviteEmb(e);
+  const wa = e.whatsapp ? `https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent(msg)}` : '';
+  const op = (obj, v) => Object.entries(obj).map(([k, n]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  folha(e.nome, `<p style="margin:0 0 6px;color:var(--mute)">${e.instagram ? '@' + esc(e.instagram) + ' · ' : ''}${esc(e.cidade || '')} · ${esc(eixo[0])}</p>
+    <p style="margin:0 0 10px">${esc(e.bio || '')}</p>
+    <div class="kpis" style="margin-bottom:10px"><div class="kpi"><small>Seguidores</small><b style="font-size:18px">${esc(e.seguidores || 'a conferir')}</b></div><div class="kpi"><small>Engajamento</small><b style="font-size:18px">${esc(e.engajamento || 'a conferir')}</b></div></div>
+    ${e.fonte ? `<p class="mini" style="margin:-4px 0 10px">Fonte dos números: <a href="${esc(e.fonte)}" target="_blank" rel="noopener">abrir</a></p>` : ''}
+    <div class="barra" style="margin-bottom:12px">
+      ${e.instagram ? `<a class="btn" href="${igUrl(e.instagram)}" target="_blank" rel="noopener" style="text-decoration:none">Abrir Instagram</a>` : ''}
+      ${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener" style="text-decoration:none;background:#1f7a4a">WhatsApp com convite</a>` : ''}
+      ${e.email ? `<a class="btn sec" href="mailto:${esc(e.email)}?subject=${encodeURIComponent('Convite: Embaixadores ANSEHI')}&body=${encodeURIComponent(msg)}" style="text-decoration:none">E-mail</a>` : ''}</div>
+    <div class="card" style="background:#f8f1e4"><b>Quem aborda: ${esc(EMB.responsaveis[e.responsavel] || '')}</b><p style="margin:4px 0 6px">${esc(j.dica)}</p>
+      ${eixo[1] && e.tipo !== 'parceiro' ? `<p style="margin:0 0 6px"><b>Gancho do eixo:</b> ${esc(eixo[1])}</p>` : ''}
+      ${e.tipo === 'parceiro' ? '<p style="margin:0 0 6px"><b>Parceria:</b> página, agência ou instituição. Proposta comercial, não convite de embaixador.</p>' : ''}
+      ${e.obs ? `<p style="margin:0"><b>Atenção:</b> ${esc(e.obs)}</p>` : ''}</div>
+    <label>Convite pronto (troque o trecho entre colchetes por um post real da pessoa)</label>
+    <textarea id="eMsg" style="min-height:150px">${esc(msg)}</textarea>
+    <button type="button" class="btn sec peq" id="eCop" style="margin-top:6px">Copiar convite</button>
+    <div class="g2"><div><label>Etapa</label><select name="etapa">${op(EMB.etapas, e.etapa)}</select></div><div><label>Quem aborda</label><select name="responsavel">${op(EMB.responsaveis, e.responsavel)}</select></div></div>
+    <div class="g2"><div><label>WhatsApp</label><input name="whatsapp" inputmode="tel" value="${esc(e.whatsapp || '')}" placeholder="31 99999-9999"></div><div><label>E-mail</label><input name="email" type="email" value="${esc(e.email || '')}"></div></div>
+    <div class="g2"><div><label>Seguidores (conferido)</label><input name="seguidores" value="${esc(e.seguidores || '')}"></div><div><label>Engajamento</label><input name="engajamento" value="${esc(e.engajamento || '')}"></div></div>
+    <label>Instagram</label><input name="instagram" value="${esc(e.instagram || '')}" placeholder="@perfil">
+    <label>Anotações</label><textarea name="obs">${esc(e.obs || '')}</textarea>
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:14px">Salvar</button>`,
+  (cx) => { $('#eCop', cx).onclick = async () => { try { await navigator.clipboard.writeText($('#eMsg', cx).value); toast('Convite copiado. Cole na DM do Instagram.'); } catch { $('#eMsg', cx).select(); } }; },
+  async (fd) => { await api('embaixadores/' + e.id, { method: 'POST', body: Object.fromEntries(['etapa', 'responsavel', 'whatsapp', 'email', 'seguidores', 'engajamento', 'instagram', 'obs'].map((k) => [k, fd.get(k)])) }); toast('Salvo.'); depois(); });
 }
 
 // ---------- Folha (janela de baixo) ----------
