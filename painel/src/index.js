@@ -787,12 +787,13 @@ async function avisarVendas(env) {
 // Cartão parado há 3 min ou Pix parado há 10 min viram aviso. Um aviso por telefone e data de visita.
 const ABANDONO_MIN = { cartao: 3, pix: 10 };
 export const waDigitos = (w) => { const d = String(w || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? '55' + d : d; };
-export function mensagemAbandono(r) {
+export function mensagemAbandono(r, quem = '') {
   const nome = String(r.nome || '').trim().split(/\s+/)[0] || '';
   const nomeFmt = nome ? nome.charAt(0).toUpperCase() + nome.slice(1).toLowerCase() : '';
   const data = r.data.split('-').reverse().slice(0, 2).join('/');
   const como = r.forma === 'pix' ? 'o Pix não foi concluído' : 'o pagamento no cartão não foi concluído';
-  return `Oi${nomeFmt ? ', ' + nomeFmt : ''}! Aqui é da Vinícola ANSEHI 🍷 Vi que você começou a reserva da Visita Fundadora para ${data} (${r.pessoas} ${r.pessoas > 1 ? 'pessoas' : 'pessoa'}), mas ${como}. Posso te ajudar a finalizar? Se preferir, te mando um link de pagamento por aqui.`;
+  const eu = String(quem || '').trim().split(/\s+/)[0];
+  return `Oi${nomeFmt ? ', ' + nomeFmt : ''}! Aqui é ${eu ? eu + ', da' : 'da'} Vinícola ANSEHI 🍷 Vi que você começou a reserva da Visita Fundadora para ${data} (${r.pessoas} ${r.pessoas > 1 ? 'pessoas' : 'pessoa'}), mas ${como}. Posso te ajudar a finalizar? Se preferir, te mando um link de pagamento por aqui.`;
 }
 
 async function avisarAbandonos(env) {
@@ -815,11 +816,11 @@ async function avisarAbandonos(env) {
     const ins = await env.DB.prepare('INSERT OR IGNORE INTO avisos_enviados (codigo, em) VALUES (?, ?)').bind(`ab:${fone}:${r.data}`, agora).run();
     if (!ins.meta.changes) continue;
     const data = r.data.split('-').reverse().slice(0, 2).join('/');
-    await avisar(env, PODE.avisos, {
+    await avisar(env, PODE.avisos, (quem) => ({
       titulo: `Reserva não concluída · ${r.forma === 'pix' ? 'Pix' : 'cartão'} · ${reaisTxt(r.valor_centavos)}`,
       corpo: `${r.nome} · ${data} ${TURMAS[r.turma]} · ${r.pessoas} pessoa(s). Toque para chamar no WhatsApp com a mensagem pronta.`,
-      url: `https://wa.me/${fone}?text=${encodeURIComponent(mensagemAbandono(r))}`,
+      url: `https://wa.me/${fone}?text=${encodeURIComponent(mensagemAbandono(r, quem))}`,
       tag: `ab-${r.codigo}`,
-    });
+    }));
   }
 }
