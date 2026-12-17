@@ -48,7 +48,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env)]));
   },
 };
 
@@ -779,4 +779,47 @@ async function avisarVendas(env) {
     if (v.em > desde) desde = v.em;
   }
   await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('avisos_desde', ?)").bind(String(desde)).run();
+}
+
+// ---------- Reserva não concluída (Visita Fundadora) ----------
+// Pedido do Gustavo (17/12/2026): aviso no celular com o WhatsApp da pessoa e a mensagem pronta,
+// para a equipe mandar na hora pelo número de sempre. O site não marca cartão recusado: fica 'pendente'.
+// Cartão parado há 3 min ou Pix parado há 10 min viram aviso. Um aviso por telefone e data de visita.
+const ABANDONO_MIN = { cartao: 3, pix: 10 };
+export const waDigitos = (w) => { const d = String(w || '').replace(/\D/g, ''); return d.length === 10 || d.length === 11 ? '55' + d : d; };
+export function mensagemAbandono(r) {
+  const nome = String(r.nome || '').trim().split(/\s+/)[0] || '';
+  const nomeFmt = nome ? nome.charAt(0).toUpperCase() + nome.slice(1).toLowerCase() : '';
+  const data = r.data.split('-').reverse().slice(0, 2).join('/');
+  const como = r.forma === 'pix' ? 'o Pix não foi concluído' : 'o pagamento no cartão não foi concluído';
+  return `Oi${nomeFmt ? ', ' + nomeFmt : ''}! Aqui é da Vinícola ANSEHI 🍷 Vi que você começou a reserva da Visita Fundadora para ${data} (${r.pessoas} ${r.pessoas > 1 ? 'pessoas' : 'pessoa'}), mas ${como}. Posso te ajudar a finalizar? Se preferir, te mando um link de pagamento por aqui.`;
+}
+
+async function avisarAbandonos(env) {
+  const agora = Date.now();
+  let desde = Number(await config(env, 'abandono_desde', '0'));
+  if (!desde) {
+    await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('abandono_desde', ?)").bind(String(agora)).run();
+    return;
+  }
+  const limite = Math.max(desde, agora - 6 * 3600e3);
+  const { results } = await env.VISITA.prepare(
+    `SELECT r.codigo, r.data, r.turma, r.nome, r.pessoas, r.valor_centavos, r.forma, r.whatsapp, r.criado_em FROM reservas r
+     WHERE r.status = 'pendente' AND r.origem = 'site' AND r.forma IN ('cartao', 'pix') AND r.whatsapp IS NOT NULL AND r.whatsapp <> ''
+       AND r.criado_em > ? AND r.criado_em < ? - (CASE r.forma WHEN 'pix' THEN ? ELSE ? END)
+       AND NOT EXISTS (SELECT 1 FROM reservas p WHERE p.status = 'paga' AND p.whatsapp = r.whatsapp AND p.criado_em >= r.criado_em - 3600e3)
+     ORDER BY r.criado_em LIMIT 20`).bind(limite, agora, ABANDONO_MIN.pix * 60e3, ABANDONO_MIN.cartao * 60e3).all();
+  for (const r of results) {
+    const fone = waDigitos(r.whatsapp);
+    if (fone.length < 12) continue;
+    const ins = await env.DB.prepare('INSERT OR IGNORE INTO avisos_enviados (codigo, em) VALUES (?, ?)').bind(`ab:${fone}:${r.data}`, agora).run();
+    if (!ins.meta.changes) continue;
+    const data = r.data.split('-').reverse().slice(0, 2).join('/');
+    await avisar(env, PODE.avisos, {
+      titulo: `Reserva não concluída · ${r.forma === 'pix' ? 'Pix' : 'cartão'} · ${reaisTxt(r.valor_centavos)}`,
+      corpo: `${r.nome} · ${data} ${TURMAS[r.turma]} · ${r.pessoas} pessoa(s). Toque para chamar no WhatsApp com a mensagem pronta.`,
+      url: `https://wa.me/${fone}?text=${encodeURIComponent(mensagemAbandono(r))}`,
+      tag: `ab-${r.codigo}`,
+    });
+  }
 }
