@@ -63,11 +63,12 @@ async function enviarUm(env, v, insc, dados) {
 
 // Manda para todos os aparelhos inscritos de quem tem um dos perfis.
 // Com usuarioId, manda só para os aparelhos dessa pessoa (aviso de teste).
+// dados pode ser uma função (nome de quem recebe) => dados, para personalizar por pessoa.
 export async function avisar(env, perfis, dados, usuarioId = null) {
   const q = perfis.map(() => '?').join(',');
   const { results } = await env.DB.prepare(
-    `SELECT p.* FROM push_inscricoes p JOIN usuarios u ON u.id = p.usuario_id WHERE u.ativo = 1 AND u.perfil IN (${q}) AND (? IS NULL OR u.id = ?)`).bind(...perfis, usuarioId, usuarioId).all();
+    `SELECT p.*, u.nome AS usuario_nome FROM push_inscricoes p JOIN usuarios u ON u.id = p.usuario_id WHERE u.ativo = 1 AND u.perfil IN (${q}) AND (? IS NULL OR u.id = ?)`).bind(...perfis, usuarioId, usuarioId).all();
   if (!results.length) return;
   const v = await chavesVapid(env);
-  await Promise.allSettled(results.map((i) => enviarUm(env, v, i, dados)));
+  await Promise.allSettled(results.map((i) => enviarUm(env, v, i, typeof dados === 'function' ? dados(i.usuario_nome) : dados)));
 }
