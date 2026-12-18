@@ -4,6 +4,7 @@
 
 import {
   PLANOS, VISITA, PARCELAS_MAX, RESERVA_MINUTOS, PIX_MINUTOS, LINK_HORAS, UVA_NOME,
+  TETO_CUPOM_ADOTE, DESCONTOS_ADOTE, normalizarCupom, comDesconto,
   lerChave, idPlaca, videirasDoPlano, cpfValido, emailValido, whatsappValido, gerarCodigo, reais,
 } from './regras.js';
 import { paginaPainel } from './painel.js';
@@ -22,6 +23,7 @@ export default {
     const p = url.pathname;
     try {
       if (p === '/api/videiras' && req.method === 'GET') return await indisponiveis(env);
+      if (p.startsWith('/api/desconto/') && req.method === 'GET') return await verDesconto(p.split('/')[3], env);
       if (p === '/api/pedidos' && req.method === 'POST') return await criarPedido(req, env, ctx);
       if (/^\/api\/pedidos\/[^/]+\/link$/.test(p) && req.method === 'GET') return await detalheLink(p.split('/')[3], env);
       if (p.startsWith('/api/pedidos/') && req.method === 'GET') return await statusPedido(p.split('/')[3], env);
@@ -73,7 +75,10 @@ async function gravarPedido(env, b, origem) {
 
   // CPF_TESTE (opcional, na Cloudflare): compra de conferência de R$ 1,00 para esse CPF. Apagar depois do teste.
   const teste = env.CPF_TESTE && cpf === String(env.CPF_TESTE).replace(/\D/g, '');
-  const valor = teste ? 100 : PLANOS[plano].centavos;
+  // Cupom de embaixador (só no site). Os cupons ficam no banco do site de visitas.
+  let emb = null;
+  if (origem === 'site' && b.desconto) { emb = await lerDesconto(env, b.desconto); if (!emb) return { erro: 'Cupom não encontrado. Confira o código ou continue sem cupom.' }; }
+  const valor = teste ? 100 : emb ? comDesconto(PLANOS[plano].centavos, emb.desc_adote) : PLANOS[plano].centavos;
   const codigo = gerarCodigo();
   const agora = Date.now(), expira = agora + (origem === 'ket' ? LINK_HORAS * 3600e3 : RESERVA_MINUTOS * 60e3);
   const chaves = [cf, alv].filter(Boolean);
@@ -84,10 +89,11 @@ async function gravarPedido(env, b, origem) {
   for (const k of chaves) passos.push(db.prepare(`INSERT INTO videiras (chave, situacao, codigo, expira_em, atualizado_em) VALUES (?, 'pendente', ?, ?, ?)`).bind(k, codigo, expira, agora));
   passos.push(db.prepare(
     `INSERT INTO pedidos (codigo, plano, cf, alv, presente, placa_nome, placa_frase, placa2_nome, placa2_frase, placa_data, mensagem, nome, cpf, email, whatsapp,
-       valor_centavos, forma, status, imagem_ok, origem, expira_em, criado_em, atualizado_em)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendente',?,?,?,?,?)`)
+       valor_centavos, forma, status, imagem_ok, origem, expira_em, criado_em, atualizado_em, cupom_emb, embaixador_id, desconto_pct, comissao_pct)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pendente',?,?,?,?,?,?,?,?,?)`)
     .bind(codigo, plano, cf, alv, presente, placa_nome, placa_frase, placa2_nome, placa2_frase, placa_data, mensagem, nome, cpf, email, whatsapp, valor, forma,
-      origem === 'site' ? 1 : 0, origem, expira, agora, agora));
+      origem === 'site' ? 1 : 0, origem, expira, agora, agora,
+      emb ? emb.codigo : null, emb ? emb.embaixador_id : null, emb ? emb.desc_adote : null, emb ? TETO_CUPOM_ADOTE - emb.desc_adote : null));
   try {
     await db.batch(passos);
   } catch (e) {
@@ -95,6 +101,22 @@ async function gravarPedido(env, b, origem) {
     throw e;
   }
   return { codigo, plano, nome, email, whatsapp, alv, valor, expira };
+}
+
+async function lerDesconto(env, codigo) {
+  const c = normalizarCupom(codigo);
+  if (!c || !env.VISITA_DB) return null;
+  const r = await env.VISITA_DB.prepare(
+    `SELECT e.embaixador_id, e.nome, e.desc_adote FROM cupons_emb c
+     JOIN embaixadores_cupom e ON e.embaixador_id = c.embaixador_id WHERE c.codigo = ? AND e.ativo = 1`).bind(c).first();
+  if (!r) return null;
+  return { ...r, codigo: c, desc_adote: DESCONTOS_ADOTE.includes(r.desc_adote) ? r.desc_adote : DESCONTOS_ADOTE[0] };
+}
+
+async function verDesconto(codigo, env) {
+  const e = await lerDesconto(env, decodeURIComponent(codigo || ''));
+  if (!e) return erro('Cupom não encontrado.', 404);
+  return json({ codigo: e.codigo, desconto: e.desc_adote, embaixador: e.nome }, 200, { 'cache-control': 'no-store' });
 }
 
 async function criarPedido(req, env, ctx) {

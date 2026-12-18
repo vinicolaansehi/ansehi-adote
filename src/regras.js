@@ -121,3 +121,9 @@ export function gerarCodigo() {
 export function reais(centavos) {
   return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+// Programa Embaixadores: o cupom soma 15% no Adote (desconto do seguidor + comissão do embaixador).
+export const TETO_CUPOM_ADOTE = 15;
+export const DESCONTOS_ADOTE = [5, 10];
+export const normalizarCupom = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+export const comDesconto = (centavos, pct) => Math.round(centavos * (100 - pct) / 100);

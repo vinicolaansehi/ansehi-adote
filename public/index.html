@@ -445,7 +445,7 @@ $('#cmp').innerHTML=`<thead><tr><th></th>${PLANS.map(p=>`<th>${p.n}</th>`).join(
  `<tr><td>Por mês em 12x</td>${PLANS.map(p=>`<td><b>${mo(p)}</b></td>`).join('')}</tr></tbody>`;
 $('#bnames').innerHTML=BANC.map(b=>`<span>${b}</span>`).join('');
 
-const st={step:0,plan:null,cur:null,cf:null,alv:null,gift:false,data:{},pay:'card',inst:12,codigo:null,expira:0,total:0,aviso:''};
+const st={step:0,plan:null,cur:null,cf:null,alv:null,gift:false,data:{},pay:'card',inst:12,codigo:null,expira:0,total:0,aviso:'',desc:null};
 const STEPS=['Plano','Videira','Placa','Pagamento'];
 const co=$('#co'),cob=$('#cob'),dock=$('#dock');
 async function carregarVideiras(){try{const r=await fetch('/api/videiras',{cache:'no-store'});if(r.ok){const j=await r.json();UNAV=new Set(j.indisponiveis);SRV=j}}catch{}}
@@ -565,7 +565,7 @@ function stepData(){const D=st.data;
   fm.addEventListener('input',()=>{save();for(const k of duo?['','2']:['']){$('#pvn'+k).textContent=D['placa'+k]||'Nome na placa';$('#pvf'+k).textContent=D['frase'+k]?'“'+D['frase'+k]+'”':''}document.querySelectorAll('.pvd').forEach(e=>e.textContent=fmtD(D.dt))});
   dockHTML('Revisar e pagar',true,true);$('#nx').onclick=()=>{save();if(!fm.reportValidity())return;st.step=3;render()};
 }
-function stepPay(){const p=P(st.plan),i=PLANS.indexOf(p),nx=PLANS[i+1];
+function stepPay(){const p=P(st.plan),i=PLANS.indexOf(p),nx=PLANS[i+1],py=st.desc?Math.round(p.y*(100-st.desc.desconto))/100:p.y;
   const opts=Array.from({length:12},(_,k)=>k+1).map(n=>`<option value="${n}" ${n===st.inst?'selected':''}>${n}x de ${brl(r2(p.y/n))} sem juros</option>`).join('');
   cob.innerHTML=`<h2>Revise sua adoção</h2><div class="sumg"><div>
    <div class="card"><div class="line"><span><b>Plano ${p.n}</b>, adesão anual</span><span>${brl(p.y)}</span></div>
@@ -579,17 +579,26 @@ function stepPay(){const p=P(st.plan),i=PLANS.indexOf(p),nx=PLANS[i+1];
    <div class="card"><h3>Pagamento</h3>
     <div class="pay"><label><input type="radio" name="pm" value="card" ${st.pay==='card'?'checked':''}> Cartão de crédito</label><label><input type="radio" name="pm" value="pix" ${st.pay==='pix'?'checked':''}> Pix</label></div>
     
-    <div class="total">${st.pay==='card'?`12x ${brl(r2(p.y/12))}`:brl(p.y)}</div>
-    <div class="small">${st.pay==='card'?`Total ${brl(p.y)}, em até 12x sem juros. Você escolhe as parcelas no próximo passo.`:'Pagamento à vista no Pix'}</div>${st.aviso?`<p class="err" style="color:#a3122e;margin-top:12px">${esc(st.aviso)}</p>`:''}
+    ${st.desc?`<div class="line"><span>Cupom <b>${esc(st.desc.codigo)}</b> (${st.desc.desconto}%) · <a href="#" id="cuprm">remover</a></span><span>− ${brl(r2(p.y-py))}</span></div>`:`<div style="margin:12px 0 4px"><label class="small" for="cupin"><b>Tem um cupom?</b></label><div style="display:flex;gap:8px;margin-top:6px"><input id="cupin" autocomplete="off" autocapitalize="characters" placeholder="Código do cupom" style="flex:1;text-transform:uppercase;padding:10px;border-radius:10px;border:1px solid #ccc;font:inherit"><button type="button" class="btn" id="cupok" style="width:auto;margin:0;padding:0 16px">Aplicar</button></div><p class="err" id="cuperr" style="color:#a3122e;margin:6px 0 0"></p></div>`}
+    <div class="total">${st.pay==='card'?`12x ${brl(r2(py/12))}`:brl(py)}</div>
+    <div class="small">${st.pay==='card'?`Total ${brl(py)}, em até 12x sem juros. Você escolhe as parcelas no próximo passo.`:'Pagamento à vista no Pix'}</div>${st.aviso?`<p class="err" style="color:#a3122e;margin-top:12px">${esc(st.aviso)}</p>`:''}
     <p class="small" style="margin-top:14px">Pagamento processado pelo Mercado Pago, dentro deste site.</p></div></div>`;
   cob.querySelectorAll('[name=pm]').forEach(r=>r.onchange=()=>{st.pay=r.value;render()});
   const si=$('#inst');if(si)si.onchange=()=>{st.inst=+si.value;render()};
+  const cok=$('#cupok');if(cok)cok.onclick=()=>aplicarCupom($('#cupin').value);
+  const crm=$('#cuprm');if(crm)crm.onclick=(e)=>{e.preventDefault();st.desc=null;try{localStorage.removeItem('ansehi_cupom')}catch(_){};render()};
   const up=$('#up');if(up)up.onclick=()=>{setPlan(nx.id);if(nx.id==='duo')st.step=1;render()};
   dockHTML('Ir para o pagamento',true,true);$('#nx').onclick=criarPedido;
 }
+async function aplicarCupom(c,quieto){c=String(c||'').trim();if(!c)return;
+  try{const r=await fetch('/api/desconto/'+encodeURIComponent(c),{cache:'no-store'});const j=await r.json();
+    if(!r.ok){if(!quieto&&$('#cuperr'))$('#cuperr').textContent=j.erro||'Cupom não encontrado.';return}
+    st.desc=j;try{localStorage.setItem('ansehi_cupom',JSON.stringify({c:j.codigo,t:Date.now()}))}catch(_){};if(st.step===3)render()}catch{if(!quieto&&$('#cuperr'))$('#cuperr').textContent='Sem conexão. Tente de novo.'}}
+(()=>{const q=new URLSearchParams(location.search).get('c');let s=null;try{s=JSON.parse(localStorage.getItem('ansehi_cupom')||'null')}catch(_){}
+  const c=q||(s&&Date.now()-s.t<30*864e5?s.c:'');if(c)aplicarCupom(c,true)})();
 async function criarPedido(){const b=$('#nx');b.disabled=true;b.textContent='Separando sua videira...';st.aviso='';
   const D=st.data,corpo={plano:st.plan,cf:chave(st.cf.r,'cf',st.cf.i),alv:st.alv?chave(st.alv.r,'r',st.alv.i):null,presente:st.gift,
-    placa_nome:D.placa,placa_frase:D.frase,placa2_nome:st.alv?D.placa2:null,placa2_frase:st.alv?D.frase2:null,placa_data:D.dt,mensagem:D.msg,nome:D.nome,cpf:D.cpf,email:D.email,whatsapp:D.whats,forma:st.pay==='pix'?'pix':'cartao',conferi:!!D.conf,imagem:!!D.img};
+    placa_nome:D.placa,placa_frase:D.frase,placa2_nome:st.alv?D.placa2:null,placa2_frase:st.alv?D.frase2:null,placa_data:D.dt,mensagem:D.msg,nome:D.nome,cpf:D.cpf,email:D.email,whatsapp:D.whats,forma:st.pay==='pix'?'pix':'cartao',conferi:!!D.conf,imagem:!!D.img,desconto:st.desc?st.desc.codigo:undefined};
   let r,j;try{r=await fetch('/api/pedidos',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(corpo)});j=await r.json()}catch{j={erro:'Sem conexão. Tente de novo.'}}
   if(!r||!r.ok){st.aviso=j.erro||'Não foi possível continuar.';
     if(r&&r.status===409){await carregarVideiras();if(st.cf&&unav(st.cf.r,'cf',st.cf.i))st.cf=null;if(st.alv&&unav(st.alv.r,'r',st.alv.i))st.alv=null;st.step=1;render();$('.hint').insertAdjacentHTML('afterend','<p class="lockbox" style="margin:14px 0">'+esc(st.aviso)+'</p>');return}

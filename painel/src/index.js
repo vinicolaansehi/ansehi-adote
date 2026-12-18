@@ -11,6 +11,7 @@ import { chavesVapid, avisar } from './push.js';
 import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
 import { semearMateriais } from './materiais-iniciais.js';
 import { rotasEmbaixadores } from './embaixadores.js';
+import { rotasCupons, rotasCarteira } from './cupons.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -32,6 +33,8 @@ export default {
       if (p.startsWith('/exportar/')) return await exportar(env, url);
       const mat = p.match(/^\/m\/([A-Za-z0-9_-]{10,})$/);
       if (mat) return await servirMaterial(env, mat[1]);
+      // Carteira do embaixador: página e dados abertos pela chave secreta, sem login.
+      if (/^\/carteira\/[A-Za-z0-9]{16,}$/.test(p)) return env.ASSETS.fetch(new Request(new URL('/carteira', url), req));
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       if (req.method === 'POST' && !mesmaOrigem(req, url)) return erro('Origem inválida.', 403);
 
@@ -39,6 +42,9 @@ export default {
       if (p === '/api/sair' && req.method === 'POST') return await sair(req, env);
       const conv = p.match(/^\/api\/convite\/([A-Za-z0-9_-]{20,})$/);
       if (conv) return req.method === 'GET' ? await verConvite(conv[1], env) : await aceitarConvite(conv[1], req, env);
+
+      const cart = p.match(/^\/api\/carteira\/([A-Za-z0-9]{16,})$/);
+      if (cart) return await rotasCarteira(req, env, cart[1]);
 
       const u = await usuarioDe(req, env);
       if (!u) return erro('Entre de novo.', 401);
@@ -65,6 +71,7 @@ async function api(req, env, ctx, url, u) {
   if (p === '/api/eu') return json({ usuario: publico(u), perfis: PERFIS, canais: CANAIS, emblemas: EMBLEMAS_CAMPO, planos: planosPublicos(), bancadas: BANCADAS, turmas: TURMAS, pode: Object.fromEntries(Object.keys(PODE).map((k) => [k, pode(u, k)])) });
   if (p.startsWith('/api/prospeccao') || p.startsWith('/api/materiais')) return await rotasProspeccao(req, env, u, url, registrar);
   if (p.startsWith('/api/embaixadores')) return await rotasEmbaixadores(req, env, u, url, registrar);
+  if (p.startsWith('/api/cupons') || p === '/api/repasses') return await rotasCupons(req, env, u, url, registrar);
   if (p === '/api/inicio') return await inicio(env, url);
 
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);
