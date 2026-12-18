@@ -598,7 +598,7 @@ function load(){
  CUR=m;S=slides(m);N=S.length;ss.innerHTML=S.map(x=>x.h).join('');
  bars.innerHTML=S.map(()=> '<i><b></b></i>').join('');
  setupPoda();setupInst();setupShare(m);go(0,true);
- if(m.emb&&m.ct&&m.onb){onbStart();return}
+ if(m.emb&&m.ct&&m.onb&&!lsg('ansehi_onb_'+m.ct)){onbStart();return}
  if(seen(m))openPanel();
 }
 function count(el){
@@ -767,7 +767,7 @@ function renderMain(){
 }
 /* CARTEIRA DO EMBAIXADOR (aba do painel; dados ao vivo do painel da ANSEHI) */
 let TAB='painel',WD=null;
-const CAPI='https://painel.ansehi.com.br/api/carteira/';
+const CAPI='https://painel.ansehi.com.br/api/carteira/',PNL=u=>/^\//.test(u)&&!/^\/\//.test(u)&&location.hostname!=='painel.ansehi.com.br'?'https://painel.ansehi.com.br'+u:u;
 const cbr=c=>brl((c||0)/100);
 const nomeMes=k=>{const[y,mm]=k.split('-').map(Number);return MES[mm-1][0].toUpperCase()+MES[mm-1].slice(1)+' de '+y};
 async function walApi(body){const r=await fetch(CAPI+encodeURIComponent(CUR.ct),body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json().catch(()=>({erro:'Sem conexão. Tente de novo.'}));if(!r.ok)throw new Error(d.erro||'Algo deu errado.');return d}
@@ -834,7 +834,7 @@ async function loadEmb(){
   <p class="rules">Adesão anual em até 12x sem juros: o Essencial sai por menos de R$ 75 por mês. Com o seu cupom, o seu público ganha ${D.desc_adote}% na adesão.</p>
   <div class="two">${shBtn('adote','Enviar com meu cupom')}<a class="cta ghost" href="${esc(D.links.adote)}" target="_blank" rel="noopener">Ver o site</a></div></div>
 
- ${(D.videos||[]).length?`<div class="card2"><h2>Vídeos para postar</h2><p class="sub">Baixe, poste e marque @vinicola.ansehi com o seu cupom.</p>${D.videos.map(v=>`<div class="vd"><video src="${esc(v.url)}" controls playsinline preload="metadata"></video><p><span>${esc(v.titulo)}</span><a href="${esc(v.url)}" download target="_blank" rel="noopener">Baixar</a></p></div>`).join('')}</div>`:''}
+ ${(D.videos||[]).length?`<div class="card2"><h2>Vídeos para postar</h2><p class="sub">Baixe, poste e marque @vinicola.ansehi com o seu cupom.</p>${D.videos.map(v=>`<div class="vd"><video src="${esc(PNL(v.url))}" controls playsinline preload="metadata"></video><p><span>${esc(v.titulo)}</span><a href="${esc(PNL(v.url))}" download target="_blank" rel="noopener">Baixar</a></p></div>`).join('')}</div>`:''}
 
  <div class="card2"><h2>O nosso combinado</h2><ul>
    <li>No dia da sua visita: stories marcando @vinicola.ansehi, com o seu cupom e o link</li>
@@ -891,9 +891,9 @@ function onbPlaca(){
  bt.onclick=async()=>{
   const er=document.getElementById('oner');er.textContent='';bt.disabled=true;bt.textContent='Confirmando…';
   try{const r=await walApi({placa:{nome:n.value,frase:f.value,aceite:ok.checked,foto:onbFoto||undefined}});
-   m.onb=0;m.nome=r.placa.nome;m.pn=r.placa.nome;m.q=r.placa.frase;m.qf=r.placa.frase;if(onbFoto){m.fu=onbFoto;m.fotoSrc=onbFoto}
+   lss('ansehi_onb_'+m.ct,'1');m.onb=0;m.nome=r.placa.nome;m.pn=r.placa.nome;m.q=r.placa.frase;m.qf=r.placa.frase;if(onbFoto){m.fu=onbFoto;m.fotoSrc=onbFoto}
    onbFim();
-  }catch(x){er.textContent=x.message;bt.disabled=false;bt.textContent='Confirmar a minha placa'}
+  }catch(x){if(/já foi confirmada/.test(x.message)){lss('ansehi_onb_'+m.ct,'1');m.onb=0;onbFim();return}er.textContent=x.message;bt.disabled=false;bt.textContent='Confirmar a minha placa'}
  };
 }
 function onbFim(){
