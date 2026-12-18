@@ -3,7 +3,7 @@
 // Equipe: /api/cupons (GET resumo do mês, POST ativar), /api/cupons/<id> (POST editar), /api/repasses (POST marcar pago).
 // Embaixador (sem login, pela chave secreta da carteira): /carteira/<chave> (página) e /api/carteira/<chave> (GET/POST).
 
-import { PODE, limitesMes, hojeISO, lerChave, idPlaca, chaveDe } from './regras.js';
+import { PODE, limitesMes, hojeISO, lerChave, idPlaca, chaveDe, BANCADAS, qtd } from './regras.js';
 
 export const TETO = { visita: 25, adote: 15 };
 export const OPCOES = { visita: [10, 15, 20], adote: [5, 10] }; // desconto do seguidor; comissão = teto - desconto
@@ -208,9 +208,10 @@ export async function rotasCupons(req, env, u, url, registrar) {
 }
 
 // ---------- Carteira do embaixador (sem login, pela chave) ----------
-export async function rotasCarteira(req, env, token) {
+export async function rotasCarteira(req, env, token, sub) {
   const cupom = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE token = ? AND ativo = 1').bind(token).first();
   if (!cupom) return erro('Carteira não encontrada. Fale com a equipe ANSEHI.', 404);
+  if (sub === '/videiras') return json(await videirasLivresEmb(env));
   if (req.method === 'POST') {
     const b = (await req.json().catch(() => null)) || {};
     if (b.placa) return await confirmarPlaca(env, cupom, b.placa);
@@ -251,16 +252,9 @@ async function salvarVideiraEmb(env, u, id, b, registrar) {
   if (!emb) return erro('Perfil não encontrado.', 404);
   const chave = chaveDe(b.videira, 'cf');
   if (!lerChave(chave)) return erro('Videira inválida. Use o formato da placa, por exemplo Raiz F3 #27.');
-  const codigo = 'EMB-' + id, agora = Date.now();
-  if (chave !== emb.videira) {
-    const r = await env.ADOTE.prepare(
-      `INSERT INTO videiras (chave, situacao, codigo, nota, atualizado_em) VALUES (?, 'apadrinhada', ?, ?, ?)
-       ON CONFLICT(chave) DO UPDATE SET situacao = 'apadrinhada', codigo = excluded.codigo, nota = excluded.nota, expira_em = NULL, atualizado_em = excluded.atualizado_em
-       WHERE (videiras.situacao = 'reservada' AND ? = 1) OR (videiras.situacao = 'pendente' AND videiras.expira_em <= excluded.atualizado_em) OR videiras.codigo = excluded.codigo`)
-      .bind(chave, codigo, 'Embaixador: ' + emb.nome, agora, u.perfil === 'socio' ? 1 : 0).run();
-    if (!r.meta.changes) return erro(`A videira ${idPlaca(chave)} não está livre${u.perfil === 'socio' ? '' : ' (reservadas pela ANSEHI só um sócio usa)'}. Escolha outra.`, 409);
-    if (emb.videira) await env.ADOTE.prepare('DELETE FROM videiras WHERE chave = ? AND codigo = ?').bind(emb.videira, codigo).run();
-  }
+  const agora = Date.now();
+  if (chave !== emb.videira && !(await reservarVideiraEmb(env, emb, chave, u.perfil === 'socio', agora)))
+    return erro(`A videira ${idPlaca(chave)} não está livre${u.perfil === 'socio' ? '' : ' (reservadas pela ANSEHI só um sócio usa)'}. Escolha outra.`, 409);
   const frase = String(b.placa_frase ?? emb.placa_frase ?? '').trim().slice(0, 80) || null;
   const genero = b.genero === 'f' ? 'f' : 'm';
   const desde = /^\d{4}-\d{2}-\d{2}$/.test(b.desde || '') ? b.desde : (emb.desde || hojeISO());
@@ -286,22 +280,60 @@ async function lerVideos(env) {
   try { return r ? JSON.parse(r.valor) : VIDEOS_PADRAO; } catch { return VIDEOS_PADRAO; }
 }
 
+// Videiras que o embaixador pode escolher: todas as Cabernet Franc sem padrinho, inclusive as reservadas pela ANSEHI
+// (a reserva existe para escassez e para os embaixadores). Pendentes de pagamento ainda válidas ficam de fora.
+async function videirasLivresEmb(env) {
+  const ocup = new Set((await env.ADOTE.prepare(
+    "SELECT chave FROM videiras WHERE situacao = 'apadrinhada' OR (situacao = 'pendente' AND expira_em > ?)").bind(Date.now()).all()).results.map((r) => r.chave));
+  return {
+    bancadas: BANCADAS.map((nome) => ({
+      nome,
+      fileiras: [1, 2, 3].map((f) => {
+        const livres = [];
+        for (let n = 1; n <= qtd(nome, f, 'cf'); n++) if (!ocup.has(`${nome}|${f}|cf|${n}`)) livres.push(n);
+        return { f, livres };
+      }),
+    })),
+  };
+}
+
+// Marca a videira como do embaixador (EMB-<id>) no banco do Adote, se ainda estiver livre. reservadaOk: aceita as reservadas pela ANSEHI.
+async function reservarVideiraEmb(env, emb, chave, reservadaOk, agora) {
+  const codigo = 'EMB-' + emb.id;
+  const r = await env.ADOTE.prepare(
+    `INSERT INTO videiras (chave, situacao, codigo, nota, atualizado_em) VALUES (?, 'apadrinhada', ?, ?, ?)
+     ON CONFLICT(chave) DO UPDATE SET situacao = 'apadrinhada', codigo = excluded.codigo, nota = excluded.nota, expira_em = NULL, atualizado_em = excluded.atualizado_em
+     WHERE (videiras.situacao = 'reservada' AND ? = 1) OR (videiras.situacao = 'pendente' AND videiras.expira_em <= excluded.atualizado_em) OR videiras.codigo = excluded.codigo`)
+    .bind(chave, codigo, 'Embaixador: ' + emb.nome, agora, reservadaOk ? 1 : 0).run();
+  if (!r.meta.changes) return false;
+  if (emb.videira && emb.videira !== chave) await env.ADOTE.prepare('DELETE FROM videiras WHERE chave = ? AND codigo = ?').bind(emb.videira, codigo).run();
+  return true;
+}
+
 // O embaixador confirma nome e frase da placa uma vez (tela de boas-vindas do app). Depois, só a equipe muda.
+// Se a equipe não definiu a videira, ele escolhe na mesma tela e a videira vai junto.
 async function confirmarPlaca(env, cupom, b) {
   const emb = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
   if (!emb) return erro('Perfil não encontrado.', 404);
-  if (emb.placa_conf_em) return erro('A sua placa já foi confirmada. Para mudar, fale com a equipe ANSEHI.', 409);
+  if (emb.placa_conf_em && emb.videira) return erro('A sua placa já foi confirmada. Para mudar, fale com a equipe ANSEHI.', 409);
   const nome = limparNome(b.nome).slice(0, LIM_PLACA.nome), frase = String(b.frase || '').replace(/\s+/g, ' ').trim().replace(/^["“”]+|["“”]+$/g, '').slice(0, LIM_PLACA.frase);
   if (nome.length < 2) return erro('Escreva o nome que vai na placa.');
   if (frase.length < 3) return erro('Escreva a frase da placa.');
   if (b.aceite !== true) return erro('Confirme que conferiu o nome e a frase.');
   if (b.foto && !fotoValida(b.foto)) return erro('Não deu para usar essa foto. Tente outra.');
   const agora = Date.now();
-  await env.DB.prepare(`UPDATE embaixadores SET placa_nome = ?, placa_frase = ?, placa_conf_em = ?, foto = COALESCE(?, foto), atualizado_em = ? WHERE id = ?`)
-    .bind(nome, frase, agora, b.foto || null, agora, emb.id).run();
+  let videira = emb.videira, desde = emb.desde;
+  if (!videira) {
+    const v = lerChave(b.videira);
+    if (!v || v.uva !== 'cf') return erro('Escolha a sua videira.');
+    if (!(await reservarVideiraEmb(env, emb, b.videira, true, agora))) return erro('Essa videira acabou de ser escolhida por outra pessoa. Escolha outra.', 409);
+    videira = b.videira; desde = hojeISO();
+  }
+  await env.DB.prepare(`UPDATE embaixadores SET placa_nome = ?, placa_frase = ?, placa_conf_em = ?, foto = COALESCE(?, foto), videira = ?, desde = ?, atualizado_em = ? WHERE id = ?`)
+    .bind(nome, frase, agora, b.foto || null, videira, desde, agora, emb.id).run();
   await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)')
     .bind(agora, emb.nome, 'embaixador confirmou a placa', emb.nome, JSON.stringify({ nome, frase, foto: !!b.foto })).run();
-  return json({ ok: true, placa: { nome, frase, confirmada_em: agora } });
+  return json({ ok: true, placa: { nome, frase, confirmada_em: agora, videira: idPlaca(videira) } });
 }
 
 // Equipe: corrigir a placa, trocar a foto, marcar a placa como feita (arte pronta / enviada à gráfica) ou liberar nova confirmação.
@@ -341,13 +373,14 @@ export async function servirAppEmbaixador(req, env, url, token, sufixo) {
     { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'no-store' } });
   }
   const emb = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
-  const v = lerChave(emb?.videira);
-  if (!emb || !v) return paginaSimples('Seu app está quase pronto', 'A equipe ANSEHI está preparando a sua videira. Assim que ela estiver no lugar, este mesmo link abre o seu app.');
-  const [y, mm, d] = (emb.desde || hojeISO()).split('-');
+  if (!emb) return paginaSimples('Link não encontrado', 'Este link não está ativo. Fale com a equipe ANSEHI pelo <a href="https://wa.me/5531998322656">WhatsApp</a>.');
+  // Sem videira: o app abre e o embaixador escolhe a dele na abertura.
+  const v = lerChave(emb.videira) || { bancada: '', fileira: 0, numero: 0 };
+  const [y, mm, d] = (emb.videira && emb.desde ? emb.desde : hojeISO()).split('-');
   const nome = limparNome(emb.nome), fu = (e) => (e.tem_foto || e.foto ? `/app-foto/${e.id}.jpg?v=${e.atualizado_em || 0}` : null);
   const row = { t: emb.genero === 'f' ? 'Madrinha' : 'Padrinho', id: 'emb-' + emb.id, nome: emb.placa_nome || nome, ola: nome.split(/\s+/)[0], b: v.bancada, f: v.fileira, p: v.numero, d: `${d}/${mm}/${y}`,
     q: emb.placa_frase || 'Uma videira para contar a história da ANSEHI desde o começo.', foto: null, fu: fu(emb), plano: null, em: [], cb: null, emb: 1, ct: token,
-    onb: emb.placa_conf_em ? 0 : 1, pn: emb.placa_nome || nome, qf: emb.placa_frase || '', ig: emb.instagram || '' };
+    onb: emb.placa_conf_em && emb.videira ? 0 : 1, vsel: emb.videira ? 0 : 1, pn: emb.placa_nome || nome, qf: emb.placa_frase || '', ig: emb.instagram || '' };
   // Lista "Embaixadores ANSEHI": quem já tem cupom ativo e videira.
   const ativos = new Set((await env.VISITA.prepare('SELECT embaixador_id FROM embaixadores_cupom WHERE ativo = 1').all()).results.map((r) => r.embaixador_id));
   const lista = (await env.DB.prepare("SELECT id, nome, instagram, placa_frase, placa_nome, atualizado_em, (foto IS NOT NULL) AS tem_foto FROM embaixadores WHERE videira IS NOT NULL AND coalesce(tipo, '') <> 'teste' ORDER BY nome").all()).results

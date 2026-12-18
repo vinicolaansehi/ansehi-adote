@@ -363,6 +363,19 @@ button.cta{width:100%;border:0;font-family:inherit;cursor:pointer}
 .onb .st2 .cta{margin-top:12px}
 .onb .cta:disabled{opacity:.45}
 .onb .fade{animation:fadein .4s ease-out}
+/* escolha da videira (abertura do embaixador) */
+.vch{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin:4px -2px 2px;scrollbar-width:none}
+.vch button{flex:none;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.2);color:var(--paper);border-radius:999px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.vch button small{display:block;font-size:11px;font-weight:400;opacity:.7}
+.vch button.on{background:var(--lime);color:var(--bean);border-color:var(--lime)}
+.vgr{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;max-height:260px;overflow-y:auto;padding:2px;margin-top:6px;border-radius:12px}
+.vgr button{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--paper);border-radius:10px;padding:10px 0;font:inherit;font-size:14px;cursor:pointer}
+.vgr button.on{background:var(--lime);color:var(--bean);font-weight:800;border-color:var(--lime)}
+.vsel{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(219,223,113,.12);border:1px solid rgba(219,223,113,.4);border-radius:14px;padding:12px 14px;margin-top:14px}
+.vsel b{font:400 24px/1.1 "Faculty Glyphic",Georgia,serif;color:var(--lime)}
+.vsel span{font-size:12.5px;opacity:.8;display:block}
+.vsel button{border:0;background:none;color:var(--paper);text-decoration:underline;font:inherit;font-size:13px;cursor:pointer}
+
 /* ABA EMBAIXADOR */
 .ebx h3{font-family:"Faculty Glyphic",Georgia,serif;font-weight:400;font-size:20px;margin:14px 0 8px}
 .ebx ul{list-style:none;margin:0;padding:0}
@@ -598,7 +611,7 @@ function load(){
  CUR=m;S=slides(m);N=S.length;ss.innerHTML=S.map(x=>x.h).join('');
  bars.innerHTML=S.map(()=> '<i><b></b></i>').join('');
  setupPoda();setupInst();setupShare(m);go(0,true);
- if(m.emb&&m.ct&&m.onb){onbStart();return}
+ if(m.emb&&m.ct&&m.onb&&(m.vsel||!lsg('ansehi_onb_'+m.ct))){onbStart();return}
  if(seen(m))openPanel();
 }
 function count(el){
@@ -767,7 +780,7 @@ function renderMain(){
 }
 /* CARTEIRA DO EMBAIXADOR (aba do painel; dados ao vivo do painel da ANSEHI) */
 let TAB='painel',WD=null;
-const CAPI='https://painel.ansehi.com.br/api/carteira/';
+const CAPI='https://painel.ansehi.com.br/api/carteira/',PNL=u=>/^\//.test(u)&&!/^\/\//.test(u)&&location.hostname!=='painel.ansehi.com.br'?'https://painel.ansehi.com.br'+u:u;
 const cbr=c=>brl((c||0)/100);
 const nomeMes=k=>{const[y,mm]=k.split('-').map(Number);return MES[mm-1][0].toUpperCase()+MES[mm-1].slice(1)+' de '+y};
 async function walApi(body){const r=await fetch(CAPI+encodeURIComponent(CUR.ct),body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});const d=await r.json().catch(()=>({erro:'Sem conexão. Tente de novo.'}));if(!r.ok)throw new Error(d.erro||'Algo deu errado.');return d}
@@ -834,7 +847,7 @@ async function loadEmb(){
   <p class="rules">Adesão anual em até 12x sem juros: o Essencial sai por menos de R$ 75 por mês. Com o seu cupom, o seu público ganha ${D.desc_adote}% na adesão.</p>
   <div class="two">${shBtn('adote','Enviar com meu cupom')}<a class="cta ghost" href="${esc(D.links.adote)}" target="_blank" rel="noopener">Ver o site</a></div></div>
 
- ${(D.videos||[]).length?`<div class="card2"><h2>Vídeos para postar</h2><p class="sub">Baixe, poste e marque @vinicola.ansehi com o seu cupom.</p>${D.videos.map(v=>`<div class="vd"><video src="${esc(v.url)}" controls playsinline preload="metadata"></video><p><span>${esc(v.titulo)}</span><a href="${esc(v.url)}" download target="_blank" rel="noopener">Baixar</a></p></div>`).join('')}</div>`:''}
+ ${(D.videos||[]).length?`<div class="card2"><h2>Vídeos para postar</h2><p class="sub">Baixe, poste e marque @vinicola.ansehi com o seu cupom.</p>${D.videos.map(v=>`<div class="vd"><video src="${esc(PNL(v.url))}" controls playsinline preload="metadata"></video><p><span>${esc(v.titulo)}</span><a href="${esc(PNL(v.url))}" download target="_blank" rel="noopener">Baixar</a></p></div>`).join('')}</div>`:''}
 
  <div class="card2"><h2>O nosso combinado</h2><ul>
    <li>No dia da sua visita: stories marcando @vinicola.ansehi, com o seu cupom e o link</li>
@@ -865,13 +878,41 @@ function onbStart(){
   <button type="button" class="cta" id="onb1">Continuar</button></div>`;
  void onb.offsetWidth;onb.classList.add('go');
  try{navigator.vibrate&&setTimeout(()=>navigator.vibrate([20,60,40]),1500)}catch(_){}
- document.getElementById('onb1').onclick=onbPlaca;
+ document.getElementById('onb1').onclick=()=>CUR.vsel&&!CUR.vch?onbVideira():onbPlaca();
+}
+
+/* escolha da videira: todas as Cabernet Franc livres (vem do painel) */
+let VL=null,vB=0,vF=0,vN=0;
+async function onbVideira(msg){
+ const m=CUR;onb.classList.remove('go');
+ onb.innerHTML=`<div class="st st2 fade"><p class="kick">Primeiro, a sua videira</p><h2>Escolha a sua videira</h2>
+  <p class="sub">Todas são Cabernet Franc. Escolha a bancada, a fileira e o número que vai na sua placa. Pandora é a bancada mais alta do vinhedo e Raiz, a mais baixa. A fileira 1 fica junto ao talude e a 3, na beirada.</p>
+  <div id="vbox"><p class="sub">Carregando as videiras livres…</p></div><p class="er" id="ver">${msg?esc(msg):''}</p></div>`;
+ onb.scrollTop=0;
+ try{const r=await fetch(CAPI+encodeURIComponent(m.ct)+'/videiras',{cache:'no-store'});VL=await r.json();if(!r.ok)throw new Error(VL.erro||'')}
+ catch(e){document.getElementById('vbox').innerHTML=`<p class="sub">Sem conexão agora. Tente de novo em instantes.</p><button type="button" class="cta" id="vtry">Tentar de novo</button>`;document.getElementById('vtry').onclick=()=>onbVideira();return}
+ const tot=b=>b.fileiras.reduce((s,f)=>s+f.livres.length,0);
+ vB=Math.max(0,VL.bancadas.findIndex(b=>tot(b)>0));vF=Math.max(0,VL.bancadas[vB].fileiras.findIndex(f=>f.livres.length));vN=0;
+ const draw=()=>{
+  const B=VL.bancadas[vB],F=B.fileiras[vF];
+  document.getElementById('vbox').innerHTML=`<label class="fld">Bancada</label><div class="vch">${VL.bancadas.map((b,k)=>`<button type="button" data-b="${k}" class="${k===vB?'on':''}" ${tot(b)?'':'disabled style="opacity:.35"'}>${esc(b.nome)}<small>${tot(b)} livres</small></button>`).join('')}</div>
+   <label class="fld">Fileira</label><div class="vch">${B.fileiras.map((f,k)=>`<button type="button" data-f="${k}" class="${k===vF?'on':''}" ${f.livres.length?'':'disabled style="opacity:.35"'}>Fileira ${f.f}<small>${f.livres.length} livres</small></button>`).join('')}</div>
+   <label class="fld">Número <small>${F.livres.length} livres</small></label><div class="vgr">${F.livres.map(n=>`<button type="button" data-n="${n}" class="${n===vN?'on':''}">${pad(n)}</button>`).join('')}</div>
+   ${vN?`<div class="vsel"><div><b>${esc(B.nome)} F${F.f} #${pad(vN)}</b><span>Cabernet Franc</span></div></div><button type="button" class="cta" id="vok">Quero esta videira</button>`:`<button type="button" class="cta ghost" id="vsort" style="margin-top:14px">Escolher uma para mim</button>`}`;
+  const bx=document.getElementById('vbox');
+  bx.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{vB=+x.dataset.b;vF=Math.max(0,VL.bancadas[vB].fileiras.findIndex(f=>f.livres.length));vN=0;draw()});
+  bx.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{vF=+x.dataset.f;vN=0;draw()});
+  bx.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{vN=+x.dataset.n;draw();const k=document.getElementById('vok');if(k)k.scrollIntoView({behavior:'smooth',block:'nearest'})});
+  const so=document.getElementById('vsort');if(so)so.onclick=()=>{const L=F.livres.length?F.livres:[];if(!L.length)return;vN=L[Math.floor(Math.random()*L.length)];draw()};
+  const ok=document.getElementById('vok');if(ok)ok.onclick=()=>{m.vch=`${B.nome}|${F.f}|cf|${vN}`;m.b=B.nome;m.f=F.f;m.p=vN;onbPlaca()};
+ };
+ draw();
 }
 function onbPlaca(){
  const m=CUR,vid=`${m.b} F${m.f}#${pad(m.p)}`;
  onb.classList.remove('go');
  onb.innerHTML=`<div class="st st2 fade"><p class="kick">Falta só um detalhe</p><h2>A sua placa no vinhedo</h2>
-  <p class="sub">Ela fica na sua videira, a ${esc(vid)}, e vai para a gráfica exatamente como você escrever aqui.</p>
+  <p class="sub">Ela fica na sua videira, a ${esc(vid)}, e vai para a gráfica exatamente como você escrever aqui.${m.vch?' <button type="button" id="vtroca" style="border:0;background:none;color:var(--lime);text-decoration:underline;font:inherit;cursor:pointer;padding:0">Trocar a videira</button>':''}</p>
   <div class="pq2" aria-hidden="true"><div class="h"><img src="/app-img/a.png" alt="">Videira apadrinhada por</div><div class="n" id="pqn"></div><div class="f" id="pqf"></div>
    <div class="ft"><div>ID: ${esc(vid)}<br>Adoção: ${esc(ext(m.d))}</div><div class="qrw"><div class="qr"></div>Adote uma Videira</div></div></div>
   <label class="fld" for="onn">Nome na placa <small id="onnc"></small></label><input type="text" id="onn" maxlength="40" value="${esc(m.pn||m.nome)}" autocomplete="off">
@@ -883,6 +924,7 @@ function onbPlaca(){
   <button type="button" class="cta" id="onsv" disabled>Confirmar a minha placa</button></div>`;
  onb.scrollTop=0;
  const n=document.getElementById('onn'),f=document.getElementById('onf'),ok=document.getElementById('onok'),bt=document.getElementById('onsv');
+ const vt=document.getElementById('vtroca');if(vt)vt.onclick=()=>{m.vch=null;onbVideira()};
  const upd=()=>{document.getElementById('pqn').textContent=n.value.trim()||' ';const q=f.value.trim().replace(/^["“”]+|["“”]+$/g,'');document.getElementById('pqf').textContent=q?'“'+q+'”':'';
   document.getElementById('onnc').textContent=n.value.length+'/40';document.getElementById('onfc').textContent=f.value.length+'/90';bt.disabled=!ok.checked};
  n.oninput=f.oninput=()=>{if(ok.checked){ok.checked=false}upd()};ok.onchange=upd;upd();
@@ -890,15 +932,15 @@ function onbPlaca(){
  if(fi)fi.onchange=e=>{const x=e.target.files[0];if(!x)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),Z=360;c.width=c.height=Z;const g=c.getContext('2d'),r=Math.max(Z/im.width,Z/im.height);g.drawImage(im,(Z-im.width*r)/2,(Z-im.height*r)/2,im.width*r,im.height*r);onbFoto=c.toDataURL('image/jpeg',.82);document.getElementById('onfi').style.backgroundImage=`url('${onbFoto}')`;document.getElementById('onfi').textContent='';document.getElementById('onft').textContent='Foto escolhida ✓'};im.src=URL.createObjectURL(x)};
  bt.onclick=async()=>{
   const er=document.getElementById('oner');er.textContent='';bt.disabled=true;bt.textContent='Confirmando…';
-  try{const r=await walApi({placa:{nome:n.value,frase:f.value,aceite:ok.checked,foto:onbFoto||undefined}});
-   m.onb=0;m.nome=r.placa.nome;m.pn=r.placa.nome;m.q=r.placa.frase;m.qf=r.placa.frase;if(onbFoto){m.fu=onbFoto;m.fotoSrc=onbFoto}
+  try{const r=await walApi({placa:{nome:n.value,frase:f.value,aceite:ok.checked,foto:onbFoto||undefined,videira:m.vch||undefined}});
+   lss('ansehi_onb_'+m.ct,'1');m.onb=0;m.vsel=0;m.nome=r.placa.nome;m.pn=r.placa.nome;m.q=r.placa.frase;m.qf=r.placa.frase;if(onbFoto){m.fu=onbFoto;m.fotoSrc=onbFoto}
    onbFim();
-  }catch(x){er.textContent=x.message;bt.disabled=false;bt.textContent='Confirmar a minha placa'}
+  }catch(x){if(m.vch&&/acabou de ser escolhida/.test(x.message)){m.vch=null;onbVideira(x.message);return}if(/já foi confirmada/.test(x.message)){lss('ansehi_onb_'+m.ct,'1');m.onb=0;onbFim();return}er.textContent=x.message;bt.disabled=false;bt.textContent='Confirmar a minha placa'}
  };
 }
 function onbFim(){
  onb.innerHTML=`<div class="st fade"><div class="oav" style="width:120px;height:120px"><div class="ph" style="inset:0;font-size:52px;${CUR.fu?`background-image:url('${CUR.fu}')`:''}">${CUR.fu?'':'🍇'}</div></div><h2 style="font-size:32px">Placa confirmada</h2><p class="lead" style="animation-delay:.2s">A equipe ANSEHI prepara a sua placa e avisa quando ela estiver na sua videira.</p><button type="button" class="cta" id="onb3" style="animation-delay:.5s">Entrar no app</button></div>`;
- document.getElementById('onb3').onclick=()=>{onb.classList.remove('open');onb.setAttribute('aria-hidden','true');onb.innerHTML='';TAB='painel';openPanel()};
+ document.getElementById('onb3').onclick=()=>{if(CUR.vch){location.reload();return}onb.classList.remove('open');onb.setAttribute('aria-hidden','true');onb.innerHTML='';TAB='painel';openPanel()};
 }
 function toastW(t){const d=document.createElement('div');d.className='wtoast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 function openPanel(){markSeen();renderPanel();pn.classList.add('open');pn.setAttribute('aria-hidden','false');pn.scrollTop=0;setPause(true)}
