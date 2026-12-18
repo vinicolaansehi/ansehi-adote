@@ -1327,7 +1327,7 @@ async function cupomNaFicha(e, box) {
     <label>Frase da placa</label><input id="cFr" maxlength="90" value="${esc(x.placa_frase || '')}" placeholder="Frase personalizada da pessoa">
     <div class="barra" style="margin-top:8px"><button type="button" class="btn peq" id="cPlS">Salvar placa</button>${x.placa_conf_em ? `<button type="button" class="btn sec peq" id="cPlF">${x.placa_feita_em ? 'Desmarcar arte pronta' : 'Marcar arte pronta'}</button><button type="button" class="btn sec peq" id="cPlR">Pedir nova confirmação</button>` : ''}</div>
     <label>App do embaixador (link só dele)</label>${campoCopiar(linkApp(c))}
-    ${x.videira ? '' : '<p class="mini" style="margin:4px 0 0">Defina a videira antes de mandar: sem ela, o link mostra "Seu app está quase pronto".</p>'}
+    ${x.videira ? '' : '<p class="mini" style="margin:4px 0 0">Sem videira definida aqui, o próprio embaixador escolhe a dele na abertura do app, entre todas as Cabernet Franc livres (inclusive as reservadas pela ANSEHI).</p>'}
     <div class="barra" style="margin-top:8px">${e.whatsapp ? `<a class="btn peq" style="text-decoration:none;background:#1f7a4a" target="_blank" rel="noopener" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent(msgCarteira(e.nome, c))}">Mandar app no WhatsApp</a>` : `<button type="button" class="btn peq" data-copiar="${esc(msgCarteira(e.nome, c))}">Copiar mensagem do app</button>`}<button type="button" class="btn sec peq" id="cChave">Trocar link do app</button></div>
     <p class="mini" style="margin:6px 0 0">Ao trocar o cupom, o código antigo continua valendo para quem já tem o link. Trocar o link do app desliga o link anterior.</p>`;
   ligarCopiar(box);

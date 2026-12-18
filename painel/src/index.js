@@ -36,8 +36,8 @@ export default {
       // Carteira do embaixador: página e dados abertos pela chave secreta, sem login.
       // A API também atende o app dos padrinhos (relatorio.ansehi.com.br), por isso vem antes da checagem de origem.
       if (/^\/carteira\/[A-Za-z0-9]{16,}$/.test(p)) return env.ASSETS.fetch(new Request(new URL('/carteira', url), req));
-      const cart = p.match(/^\/api\/carteira\/([A-Za-z0-9]{16,})$/);
-      if (cart) return comCors(req, req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await rotasCarteira(req, env, cart[1]));
+      const cart = p.match(/^\/api\/carteira\/([A-Za-z0-9]{16,})(\/videiras)?$/);
+      if (cart) return comCors(req, req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await rotasCarteira(req, env, cart[1], cart[2]));
       // App do embaixador (o mesmo app dos padrinhos, com a aba Carteira), montado na hora com os dados do painel.
       const app = p.match(/^\/app\/([A-Za-z0-9]{16,})(\/|\/manifest\.webmanifest)?$/);
       if (app) return await servirAppEmbaixador(req, env, url, app[1], app[2]);
