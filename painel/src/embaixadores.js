@@ -41,6 +41,9 @@ export async function rotasEmbaixadores(req, env, u, url, registrar) {
     const atual = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(Number(x[1])).first();
     if (!atual) return erro('Perfil não encontrado.', 404);
     await env.DB.prepare('DELETE FROM embaixadores WHERE id = ?').bind(atual.id).run();
+    // Libera a videira do embaixador e desliga o cupom e o app.
+    await env.ADOTE.prepare('DELETE FROM videiras WHERE codigo = ?').bind('EMB-' + atual.id).run();
+    await env.VISITA.prepare('UPDATE embaixadores_cupom SET ativo = 0, atualizado_em = ? WHERE embaixador_id = ?').bind(Date.now(), atual.id).run();
     await registrar(env, u, 'excluiu embaixador', atual.nome, { instagram: atual.instagram, etapa: atual.etapa });
     return json({ ok: true });
   }

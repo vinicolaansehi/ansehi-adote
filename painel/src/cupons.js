@@ -3,7 +3,7 @@
 // Equipe: /api/cupons (GET resumo do mês, POST ativar), /api/cupons/<id> (POST editar), /api/repasses (POST marcar pago).
 // Embaixador (sem login, pela chave secreta da carteira): /carteira/<chave> (página) e /api/carteira/<chave> (GET/POST).
 
-import { PODE, limitesMes, hojeISO } from './regras.js';
+import { PODE, limitesMes, hojeISO, lerChave, idPlaca, chaveDe } from './regras.js';
 
 export const TETO = { visita: 25, adote: 15 };
 export const OPCOES = { visita: [10, 15, 20], adote: [5, 10] }; // desconto do seguidor; comissão = teto - desconto
@@ -117,7 +117,7 @@ export async function rotasCupons(req, env, u, url, registrar) {
       vendas(env, ini, fim),
       env.DB.prepare('SELECT * FROM repasses WHERE mes = ?').bind(mes).all(),
     ]);
-    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp FROM embaixadores').all()).results.map((e) => [e.id, e]));
+    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp, videira, placa_frase, genero, desde FROM embaixadores').all()).results.map((e) => [e.id, e]));
     const pagoDe = Object.fromEntries(pagos.results.map((r) => [r.embaixador_id, r]));
     const itens = cupons.results.map((c) => {
       const vs = lista.filter((x) => x.embaixador_id === c.embaixador_id);
@@ -157,6 +157,8 @@ export async function rotasCupons(req, env, u, url, registrar) {
     await registrar(env, u, 'mudou as taxas do Mercado Pago', 'comissão de embaixador', t);
     return json({ ok: true, taxas: t });
   }
+  const vx = p.match(/^\/api\/cupons\/(\d+)\/videira$/);
+  if (vx && m === 'POST') return await salvarVideiraEmb(env, u, Number(vx[1]), (await req.json().catch(() => null)) || {}, registrar);
   const x = p.match(/^\/api\/cupons\/(\d+)$/);
   if (x && m === 'POST') {
     const cupom = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE embaixador_id = ?').bind(Number(x[1])).first();
@@ -224,4 +226,61 @@ export async function rotasCarteira(req, env, token) {
     // Sem nome ou contato do cliente: só o que o embaixador precisa para conferir.
     vendas: lista.slice(0, 30).map((v) => ({ produto: v.produto, em: v.criado_em, valor_centavos: v.valor_centavos, liquido_centavos: v.liquido_centavos, desconto_pct: v.desconto_pct, comissao_pct: v.comissao_pct, comissao_centavos: v.comissao_centavos })),
   });
+}
+
+// ---------- Videira do embaixador e app ----------
+// O embaixador ganha uma videira (placa + app), sem plano, vinhos, cashback ou demais benefícios de padrinho.
+// A videira fica marcada como apadrinhada no banco do Adote com o código EMB-<id>, para não ser vendida.
+async function salvarVideiraEmb(env, u, id, b, registrar) {
+  const emb = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(id).first();
+  if (!emb) return erro('Perfil não encontrado.', 404);
+  const chave = chaveDe(b.videira, 'cf');
+  if (!lerChave(chave)) return erro('Videira inválida. Use o formato da placa, por exemplo Raiz F3 #27.');
+  const codigo = 'EMB-' + id, agora = Date.now();
+  if (chave !== emb.videira) {
+    const r = await env.ADOTE.prepare(
+      `INSERT INTO videiras (chave, situacao, codigo, nota, atualizado_em) VALUES (?, 'apadrinhada', ?, ?, ?)
+       ON CONFLICT(chave) DO UPDATE SET situacao = 'apadrinhada', codigo = excluded.codigo, nota = excluded.nota, expira_em = NULL, atualizado_em = excluded.atualizado_em
+       WHERE (videiras.situacao = 'reservada' AND ? = 1) OR (videiras.situacao = 'pendente' AND videiras.expira_em <= excluded.atualizado_em) OR videiras.codigo = excluded.codigo`)
+      .bind(chave, codigo, 'Embaixador: ' + emb.nome, agora, u.perfil === 'socio' ? 1 : 0).run();
+    if (!r.meta.changes) return erro(`A videira ${idPlaca(chave)} não está livre${u.perfil === 'socio' ? '' : ' (reservadas pela ANSEHI só um sócio usa)'}. Escolha outra.`, 409);
+    if (emb.videira) await env.ADOTE.prepare('DELETE FROM videiras WHERE chave = ? AND codigo = ?').bind(emb.videira, codigo).run();
+  }
+  const frase = String(b.placa_frase ?? emb.placa_frase ?? '').trim().slice(0, 80) || null;
+  const genero = b.genero === 'f' ? 'f' : 'm';
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(b.desde || '') ? b.desde : (emb.desde || hojeISO());
+  await env.DB.prepare('UPDATE embaixadores SET videira = ?, placa_frase = ?, genero = ?, desde = ?, atualizado_em = ? WHERE id = ?')
+    .bind(chave, frase, genero, desde, agora, id).run();
+  await registrar(env, u, 'definiu videira do embaixador', emb.nome, { videira: idPlaca(chave), frase });
+  return json({ ok: true, videira: chave, placa: idPlaca(chave) });
+}
+
+const htmlResp = (h, status = 200) => new Response(h, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+const paginaSimples = (tit, txt) => htmlResp(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ANSEHI</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#431400;color:#F6EEDC;font:17px/1.5 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}img{width:150px}h1{font:400 26px/1.2 Georgia,serif;margin:20px 0 8px}p{max-width:34ch;margin:0 auto;opacity:.85}a{color:#DBDF71}</style></head><body><div><img src="/app-img/logo.png" alt="ANSEHI Vinícola"><h1>${tit}</h1><p>${txt}</p></div></body></html>`);
+
+export async function servirAppEmbaixador(req, env, url, token, sufixo) {
+  if (!sufixo) return Response.redirect(`${url.origin}/app/${token}/`, 302);
+  const cupom = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE token = ? AND ativo = 1').bind(token).first();
+  if (!cupom) return paginaSimples('Link não encontrado', 'Este link não está ativo. Fale com a equipe ANSEHI pelo <a href="https://wa.me/5531998322656">WhatsApp</a>.');
+  if (sufixo === '/manifest.webmanifest') {
+    return new Response(JSON.stringify({ name: 'Meu trimestre ANSEHI', short_name: 'ANSEHI', id: `/app/${token}/`, start_url: `/app/${token}/`, scope: `/app/${token}/`, display: 'standalone', background_color: '#140802', theme_color: '#140802',
+      icons: [{ src: '/app-img/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/app-img/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }),
+    { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'no-store' } });
+  }
+  const emb = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
+  const v = lerChave(emb?.videira);
+  if (!emb || !v) return paginaSimples('Seu app está quase pronto', 'A equipe ANSEHI está preparando a sua videira. Assim que ela estiver no lugar, este mesmo link abre o seu app.');
+  const [y, mm, d] = (emb.desde || hojeISO()).split('-');
+  const nome = String(emb.nome).replace(/\s*\(.*\)\s*/g, ' ').trim();
+  const row = { t: emb.genero === 'f' ? 'Madrinha' : 'Padrinho', id: 'emb-' + emb.id, nome, ola: nome.split(/\s+/)[0], b: v.bancada, f: v.fileira, p: v.numero, d: `${d}/${mm}/${y}`,
+    q: emb.placa_frase || 'Uma videira para contar a história da ANSEHI desde o começo.', foto: null, plano: null, em: [], cb: null, emb: 1, ct: token };
+  // Lista "Embaixadores ANSEHI": quem já tem cupom ativo e videira.
+  const ativos = new Set((await env.VISITA.prepare('SELECT embaixador_id FROM embaixadores_cupom WHERE ativo = 1').all()).results.map((r) => r.embaixador_id));
+  const lista = (await env.DB.prepare("SELECT id, nome, instagram, placa_frase FROM embaixadores WHERE videira IS NOT NULL ORDER BY nome").all()).results
+    .filter((e) => ativos.has(e.id)).map((e) => ({ nome: String(e.nome).replace(/\s*\(.*\)\s*/g, ' ').trim(), ig: e.instagram || '', foto: null, q: e.placa_frase || '', r: '' }));
+  const tpl = await (await env.ASSETS.fetch(new Request(new URL('/app-emb', url)))).text();
+  const js = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+  const page = tpl.replace('/*__M__*/', js(row)).replace('/*__EMB__*/', lista.map(js).join(',\n '))
+    .replace('<head>', `<head>\n<script>try{localStorage.setItem('ansehi_app_emb','${token}')}catch(e){}</script>`);
+  return htmlResp(page);
 }

@@ -1147,8 +1147,9 @@ let EMB = null;
 const filtroEmb = { quem: null, etapa: '', eixo: '', prio: '', busca: '', vista: 'perfis', mes: '' };
 const segVistaEmb = () => `<div class="seg" id="sVista" style="margin-bottom:12px"><button data-v="perfis" class="${filtroEmb.vista === 'perfis' ? 'on' : ''}">Perfis</button><button data-v="cupons" class="${filtroEmb.vista === 'cupons' ? 'on' : ''}">Cupons e repasses</button></div>`;
 const ligarVistaEmb = (el) => el.querySelectorAll('#sVista button').forEach((b) => (b.onclick = () => { filtroEmb.vista = b.dataset.v; telaInfluencia(el); }));
-const linkCarteira = (c) => location.origin + '/carteira/' + c.token;
-const msgCarteira = (nome, c) => `Oi, ${primeiroNome(nome)}! Esta é a sua carteira de Embaixador ANSEHI: ${linkCarteira(c)}\n\nLá você vê o seu cupom ${c.codigo}, pode trocar o nome dele, escolhe quanto o seu público ganha de desconto e quanto fica de comissão para você, e acompanha as vendas do mês. O link é só seu, não compartilhe.`;
+const linkApp = (c) => location.origin + '/app/' + c.token + '/';
+const msgCarteira = (nome, c) => `Oi, ${primeiroNome(nome)}! Este é o seu app de Embaixador ANSEHI: ${linkApp(c)}\n\nAbra no celular e instale na tela de início. Lá você acompanha a sua videira e, na aba Carteira, vê o seu cupom ${c.codigo}, escolhe quanto o seu público ganha de desconto e quanto fica de comissão para você, e acompanha as vendas do mês. O link é só seu, não compartilhe.`;
+const placaDe = (k) => { const m = /^([A-Za-z]+)\|(\d)\|\w+\|(\d+)$/.exec(k || ''); return m ? `${m[1]} F${m[2]} #${String(m[3]).padStart(3, '0')}` : ''; };
 const nomeMes = (m) => { const [y, mm] = m.split('-').map(Number); const t = new Date(y, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 const mesMais = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
@@ -1288,9 +1289,10 @@ function fichaEmb(e, depois) {
 async function cupomNaFicha(e, box) {
   let d;
   try { d = await api('cupons'); } catch (x) { box.innerHTML = `<b>Cupom e carteira</b><p class="mini">${esc(x.message)}</p>`; return; }
-  const c = d.itens.find((x) => x.embaixador_id === e.id);
+  const c = d.itens.find((i) => i.embaixador_id === e.id);
+  const x = (c && c.emb) || {};
   if (!c) {
-    box.innerHTML = `<b>Cupom e carteira</b><p style="margin:4px 0 8px">${e.etapa === 'aceitou' ? 'Aceitou o convite: ative o cupom e mande a carteira.' : 'Ative quando a pessoa aceitar o convite.'} O cupom começa com o primeiro nome, 10% de desconto na Visita e 5% no Adote, e a pessoa pode mudar na carteira.</p><button type="button" class="btn peq" id="cAt">Ativar cupom</button>`;
+    box.innerHTML = `<b>Cupom e carteira</b><p style="margin:4px 0 8px">${e.etapa === 'aceitou' ? 'Aceitou o convite: ative o cupom, defina a videira e mande o app.' : 'Ative quando a pessoa aceitar o convite.'} O cupom começa com o primeiro nome, 10% de desconto na Visita e 5% no Adote, e a pessoa pode mudar na aba Carteira do app.</p><button type="button" class="btn peq" id="cAt">Ativar cupom</button>`;
     $('#cAt', box).onclick = async (ev) => { ev.currentTarget.disabled = true; try { await api('cupons', { method: 'POST', body: { embaixador_id: e.id } }); toast('Cupom ativado.'); cupomNaFicha(e, box); } catch (x) { toast(x.message); ev.currentTarget.disabled = false; } };
     return;
   }
@@ -1302,14 +1304,21 @@ async function cupomNaFicha(e, box) {
     <div class="barra" style="margin-top:8px"><button type="button" class="btn peq" id="cSal">Salvar cupom</button><button type="button" class="btn sec peq" id="cOnOff">${c.ativo ? 'Desativar' : 'Reativar'}</button></div>
     <label>Link do cupom na Visita</label>${campoCopiar(c.links.visita)}
     <label>Link do cupom no Adote</label>${campoCopiar(c.links.adote)}
-    <label>Carteira do embaixador (link só dele)</label>${campoCopiar(linkCarteira(c))}
-    <div class="barra" style="margin-top:8px">${e.whatsapp ? `<a class="btn peq" style="text-decoration:none;background:#1f7a4a" target="_blank" rel="noopener" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent(msgCarteira(e.nome, c))}">Mandar carteira no WhatsApp</a>` : `<button type="button" class="btn peq" data-copiar="${esc(msgCarteira(e.nome, c))}">Copiar mensagem da carteira</button>`}<button type="button" class="btn sec peq" id="cChave">Trocar link da carteira</button></div>
-    <p class="mini" style="margin:6px 0 0">Ao trocar o cupom, o código antigo continua valendo para quem já tem o link. Trocar o link da carteira desliga o link anterior.</p>`;
+    <div style="border-top:1px solid var(--line);margin:14px 0 4px;padding-top:10px"><b>Videira e app</b>
+      <p class="mini" style="margin:2px 0 0">Videira com placa e app, sem plano, vinhos, cashback ou outros benefícios de padrinho. A videira sai da venda no site do Adote.</p></div>
+    <div class="g2"><div><label>Videira (como na placa)</label><input id="cVid" placeholder="Raiz F3 #27" value="${esc(placaDe(x.videira))}"></div><div><label>No app aparece como</label><select id="cGen"><option value="m">Embaixador</option><option value="f" ${x.genero === 'f' ? 'selected' : ''}>Embaixadora</option></select></div></div>
+    <label>Frase da placa</label><input id="cFr" maxlength="80" value="${esc(x.placa_frase || '')}" placeholder="Frase personalizada da pessoa">
+    <button type="button" class="btn peq" id="cVidS" style="margin-top:8px">${x.videira ? 'Salvar videira' : 'Definir videira'}</button>
+    <label>App do embaixador (link só dele)</label>${campoCopiar(linkApp(c))}
+    ${x.videira ? '' : '<p class="mini" style="margin:4px 0 0">Defina a videira antes de mandar: sem ela, o link mostra "Seu app está quase pronto".</p>'}
+    <div class="barra" style="margin-top:8px">${e.whatsapp ? `<a class="btn peq" style="text-decoration:none;background:#1f7a4a" target="_blank" rel="noopener" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent(msgCarteira(e.nome, c))}">Mandar app no WhatsApp</a>` : `<button type="button" class="btn peq" data-copiar="${esc(msgCarteira(e.nome, c))}">Copiar mensagem do app</button>`}<button type="button" class="btn sec peq" id="cChave">Trocar link do app</button></div>
+    <p class="mini" style="margin:6px 0 0">Ao trocar o cupom, o código antigo continua valendo para quem já tem o link. Trocar o link do app desliga o link anterior.</p>`;
   ligarCopiar(box);
+  $('#cVidS', box).onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try { const r = await api(`cupons/${e.id}/videira`, { method: 'POST', body: { videira: $('#cVid', box).value, genero: $('#cGen', box).value, placa_frase: $('#cFr', box).value } }); toast(`Videira ${r.placa} do embaixador.`); cupomNaFicha(e, box); } catch (x2) { toast(x2.message); bt.disabled = false; } };
   const salvar = async (body, msg) => { try { await api('cupons/' + e.id, { method: 'POST', body }); toast(msg); cupomNaFicha(e, box); } catch (x) { toast(x.message); } };
   $('#cSal', box).onclick = () => salvar({ codigo: $('#cCod', box).value, desc_visita: Number($('#cV', box).value), desc_adote: Number($('#cA', box).value) }, 'Cupom salvo.');
   $('#cOnOff', box).onclick = (ev) => confirmar(ev.currentTarget, () => salvar({ ativo: !c.ativo }, c.ativo ? 'Cupom desativado.' : 'Cupom reativado.'));
-  $('#cChave', box).onclick = (ev) => confirmar(ev.currentTarget, () => salvar({ nova_chave: true }, 'Link novo gerado. Mande para a pessoa.'));
+  $('#cChave', box).onclick = (ev) => confirmar(ev.currentTarget, () => salvar({ nova_chave: true }, 'Link novo do app gerado. Mande para a pessoa.'));
 }
 
 // ---------- Folha (janela de baixo) ----------
