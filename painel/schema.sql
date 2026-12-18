@@ -167,3 +167,14 @@ CREATE TABLE IF NOT EXISTS embaixadores (
   obs TEXT,
   atualizado_em INTEGER NOT NULL
 );
+
+-- Repasse das comissões dos embaixadores (18/12/2026). Uma linha por embaixador e mês pago.
+-- Os cupons ficam no banco ansehi-reservas (embaixadores_cupom, cupons_emb); a comissão de cada venda fica gravada na própria venda.
+CREATE TABLE IF NOT EXISTS repasses (
+  embaixador_id INTEGER NOT NULL,
+  mes TEXT NOT NULL,              -- AAAA-MM (mês das vendas)
+  valor_centavos INTEGER NOT NULL,
+  pago_em INTEGER NOT NULL,
+  por TEXT,
+  PRIMARY KEY (embaixador_id, mes)
+);

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carteira do Embaixador · ANSEHI</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#421400">
+<link rel="icon" href="/img/icon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Faculty+Glyphic&family=Albert+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bean:#421400;--bean2:#2c0d00;--burg:#7F081E;--tan:#CEB887;--lime:#DBDF71;--paper:#f6efe2;--card:#fffdf8;--ink:#2a0c00;--mute:#7a6455;--line:#e6dccb;--ok:#2f6b3a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 "Albert Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Faculty Glyphic",Georgia,serif;font-weight:400;margin:0}
+button,input{font:inherit;color:inherit}
+.topo{background:var(--bean);color:var(--paper);padding:calc(18px + env(safe-area-inset-top)) 20px 26px;text-align:center}
+.topo img{height:34px;margin-bottom:14px}
+.topo small{display:block;color:var(--tan);letter-spacing:.14em;font-size:11px;text-transform:uppercase}
+.topo h1{font-size:24px;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:6px}
+.vf{width:20px;height:20px;flex:none}
+main{max-width:520px;margin:-14px auto 0;padding:0 14px calc(30px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{font-size:18px;margin-bottom:8px}
+.cod{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bean);color:var(--lime);border-radius:14px;padding:14px 16px}
+.cod b{font-family:"Faculty Glyphic",Georgia,serif;font-weight:400;font-size:28px;letter-spacing:.06em;word-break:break-all}
+.btn{border:0;border-radius:999px;padding:10px 16px;background:var(--bean);color:var(--paper);font-weight:600;cursor:pointer}
+.btn.claro{background:var(--paper);color:var(--bean)}
+.btn.sec{background:#efe6d4;color:var(--bean)}
+.btn.peq{padding:7px 12px;font-size:13px}
+.btn:disabled{opacity:.5}
+.lk{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.lk div{min-width:0}.lk span{display:block;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op{display:grid;gap:8px;margin:8px 0 14px}
+.op button{display:flex;justify-content:space-between;align-items:center;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:11px 14px;cursor:pointer}
+.op button.on{border-color:var(--bean);background:#f8f1e4;box-shadow:inset 0 0 0 1px var(--bean)}
+.op button b{font-weight:700}.op button i{font-style:normal;color:var(--mute);font-size:13px}
+.lbl{font-weight:700;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;text-transform:uppercase}
+.linha{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.linha:first-of-type{border-top:0}
+.s{color:var(--mute);font-size:13px}
+.v{text-align:right;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#fff0d6;color:#9a5b00}
+.tag.ok{background:#dcefdc;color:var(--ok)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi small{display:block;color:var(--mute);font-size:12px}.kpi b{font-family:"Faculty Glyphic",Georgia,serif;font-weight:400;font-size:22px}
+.mini{color:var(--mute);font-size:13px}
+.erro{background:#f6dcdf;color:var(--burg);border-radius:12px;padding:10px 12px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--bean2);color:var(--paper);padding:10px 16px;border-radius:999px;z-index:9;font-size:14px}
+.vazio{color:var(--mute);text-align:center;padding:10px 0;margin:0}
+</style>
+</head>
+<body>
+<div class="topo"><img src="/img/logo.png" alt="ANSEHI Vinícola"><small>Carteira do Embaixador</small><h1 id="nome">&nbsp;</h1></div>
+<main id="app"><div class="card"><p class="vazio">Carregando…</p></div></main>
+<script>
+const VF = '<svg class="vf" viewBox="0 0 24 24" role="img" aria-label="Embaixador ANSEHI verificado"><path fill="#0095F6" d="M12.00 0.15 L12.31 0.22 L12.61 0.40 L12.89 0.70 L13.15 1.07 L13.38 1.49 L13.60 1.91 L13.80 2.30 L13.99 2.62 L14.20 2.85 L14.42 2.97 L14.67 2.98 L14.96 2.88 L15.29 2.70 L15.66 2.46 L16.06 2.21 L16.47 1.96 L16.88 1.77 L17.27 1.65 L17.63 1.64 L17.92 1.74 L18.16 1.95 L18.32 2.26 L18.42 2.66 L18.46 3.11 L18.45 3.59 L18.43 4.06 L18.41 4.50 L18.42 4.87 L18.48 5.17 L18.61 5.39 L18.83 5.52 L19.13 5.58 L19.50 5.59 L19.94 5.57 L20.41 5.55 L20.89 5.54 L21.34 5.58 L21.74 5.68 L22.05 5.84 L22.26 6.07 L22.36 6.37 L22.35 6.73 L22.23 7.12 L22.04 7.53 L21.79 7.94 L21.54 8.34 L21.30 8.71 L21.12 9.04 L21.02 9.33 L21.03 9.58 L21.15 9.80 L21.38 10.01 L21.70 10.20 L22.09 10.40 L22.51 10.62 L22.93 10.85 L23.30 11.11 L23.60 11.39 L23.78 11.69 L23.85 12.00 L23.78 12.31 L23.60 12.61 L23.30 12.89 L22.93 13.15 L22.51 13.38 L22.09 13.60 L21.70 13.80 L21.38 13.99 L21.15 14.20 L21.03 14.42 L21.02 14.67 L21.12 14.96 L21.30 15.29 L21.54 15.66 L21.79 16.06 L22.04 16.47 L22.23 16.88 L22.35 17.27 L22.36 17.63 L22.26 17.92 L22.05 18.16 L21.74 18.32 L21.34 18.42 L20.89 18.46 L20.41 18.45 L19.94 18.43 L19.50 18.41 L19.13 18.42 L18.83 18.48 L18.61 18.61 L18.48 18.83 L18.42 19.13 L18.41 19.50 L18.43 19.94 L18.45 20.41 L18.46 20.89 L18.42 21.34 L18.32 21.74 L18.16 22.05 L17.92 22.26 L17.63 22.36 L17.27 22.35 L16.88 22.23 L16.47 22.04 L16.06 21.79 L15.66 21.54 L15.29 21.30 L14.96 21.12 L14.67 21.02 L14.42 21.03 L14.20 21.15 L13.99 21.38 L13.80 21.70 L13.60 22.09 L13.38 22.51 L13.15 22.93 L12.89 23.30 L12.61 23.60 L12.31 23.78 L12.00 23.85 L11.69 23.78 L11.39 23.60 L11.11 23.30 L10.85 22.93 L10.62 22.51 L10.40 22.09 L10.20 21.70 L10.01 21.38 L9.80 21.15 L9.58 21.03 L9.33 21.02 L9.04 21.12 L8.71 21.30 L8.34 21.54 L7.94 21.79 L7.53 22.04 L7.12 22.23 L6.73 22.35 L6.37 22.36 L6.08 22.26 L5.84 22.05 L5.68 21.74 L5.58 21.34 L5.54 20.89 L5.55 20.41 L5.57 19.94 L5.59 19.50 L5.58 19.13 L5.52 18.83 L5.39 18.61 L5.17 18.48 L4.87 18.42 L4.50 18.41 L4.06 18.43 L3.59 18.45 L3.11 18.46 L2.66 18.42 L2.26 18.32 L1.95 18.16 L1.74 17.93 L1.64 17.63 L1.65 17.27 L1.77 16.88 L1.96 16.47 L2.21 16.06 L2.46 15.66 L2.70 15.29 L2.88 14.96 L2.98 14.67 L2.97 14.42 L2.85 14.20 L2.62 13.99 L2.30 13.80 L1.91 13.60 L1.49 13.38 L1.07 13.15 L0.70 12.89 L0.40 12.61 L0.22 12.31 L0.15 12.00 L0.22 11.69 L0.40 11.39 L0.70 11.11 L1.07 10.85 L1.49 10.62 L1.91 10.40 L2.30 10.20 L2.62 10.01 L2.85 9.80 L2.97 9.58 L2.98 9.33 L2.88 9.04 L2.70 8.71 L2.46 8.34 L2.21 7.94 L1.96 7.53 L1.77 7.12 L1.65 6.73 L1.64 6.37 L1.74 6.07 L1.95 5.84 L2.26 5.68 L2.66 5.58 L3.11 5.54 L3.59 5.55 L4.06 5.57 L4.50 5.59 L4.87 5.58 L5.17 5.52 L5.39 5.39 L5.52 5.17 L5.58 4.87 L5.59 4.50 L5.57 4.06 L5.55 3.59 L5.54 3.11 L5.58 2.66 L5.68 2.26 L5.84 1.95 L6.08 1.74 L6.37 1.64 L6.73 1.65 L7.12 1.77 L7.53 1.96 L7.94 2.21 L8.34 2.46 L8.71 2.70 L9.04 2.88 L9.33 2.98 L9.58 2.97 L9.80 2.85 L10.01 2.62 L10.20 2.30 L10.40 1.91 L10.62 1.49 L10.85 1.07 L11.11 0.70 L11.39 0.40 L11.69 0.22 L12.00 0.15Z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.4 12.3l3.1 3.1 6.1-6.4"/></svg>';
+const TOKEN = location.pathname.split('/').pop();
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const brl = (c) => ((c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const nomeMes = (m) => { const [y, mm] = m.split('-').map(Number); const t = new Date(y, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
+const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); };
+let D = null;
+
+async function api(body) {
+  const r = await fetch('/api/carteira/' + TOKEN, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const d = await r.json().catch(() => ({ erro: 'Sem conexão. Tente de novo.' }));
+  if (!r.ok) throw new Error(d.erro || 'Algo deu errado.');
+  return d;
+}
+async function copiar(txt) { try { await navigator.clipboard.writeText(txt); toast('Copiado.'); } catch { prompt('Copie:', txt); } }
+async function compartilhar(txt, url) { if (navigator.share) { try { await navigator.share({ text: txt, url }); } catch {} } else copiar(txt + ' ' + url); }
+
+function opcoes(prod, atual) {
+  const teto = D.teto[prod];
+  return D.opcoes[prod].map((d) => `<button type="button" data-p="${prod}" data-d="${d}" class="${d === atual ? 'on' : ''}"><span>Seu público ganha <b>${d}%</b></span><i>você recebe ${teto - d}%</i></button>`).join('');
+}
+
+function render() {
+  $('#nome').innerHTML = esc(D.nome) + VF;
+  const atual = D.resumo[0];
+  const prod = { visita: 'Visita Fundadora', adote: 'Adote uma Videira' };
+  $('#app').innerHTML = `
+  <div class="card"><h2>Seu cupom</h2>
+    <div class="cod"><b>${esc(D.codigo)}</b><button class="btn claro peq" id="cCop">Copiar</button></div>
+    <p class="mini" style="margin:10px 0 4px">Quem usar o cupom ou abrir o seu link já ganha o desconto. O link guarda o cupom por 30 dias no celular da pessoa.</p>
+    <div class="lk"><div><b>Visita Fundadora</b><span>${esc(D.links.visita)}</span></div><button class="btn sec peq" data-sh="visita">Enviar</button></div>
+    <div class="lk"><div><b>Adote uma Videira</b><span>${esc(D.links.adote)}</span></div><button class="btn sec peq" data-sh="adote">Enviar</button></div>
+  </div>
+  <div class="kpis"><div class="kpi"><small>Vendas em ${esc(nomeMes(atual.mes).split(' ')[0].toLowerCase())}</small><b>${atual.vendas}</b></div><div class="kpi"><small>Sua comissão no mês</small><b>${brl(atual.comissao_centavos)}</b></div></div>
+  <div class="card"><h2>Divisão do cupom</h2>
+    <p class="mini" style="margin:0">Você escolhe quanto o seu público ganha de desconto. O que sobra do total vira a sua comissão. Vale para as próximas vendas.</p>
+    <div class="lbl" style="margin-top:12px">Visita Fundadora · total ${D.teto.visita}%</div><div class="op">${opcoes('visita', D.desc_visita)}</div>
+    <div class="lbl">Adote uma Videira · total ${D.teto.adote}%</div><div class="op">${opcoes('adote', D.desc_adote)}</div>
+  </div>
+  <div class="card"><h2>Nome do cupom</h2>
+    <p class="mini" style="margin:0 0 8px">De 4 a 20 letras ou números. O nome antigo continua valendo para quem já tem.</p>
+    <div style="display:flex;gap:8px"><input id="cNovo" maxlength="20" value="${esc(D.codigo)}" autocapitalize="characters"><button class="btn" id="cSal">Salvar</button></div><div id="cErr"></div>
+  </div>
+  <div class="card"><h2>Suas vendas</h2>
+    ${D.vendas.map((v) => `<div class="linha"><div><div><b>${prod[v.produto]}</b></div><div class="s">${new Date(v.em).toLocaleDateString('pt-BR')} · ${v.desconto_pct}% de desconto para o cliente</div></div>
+      <div class="v"><div>${brl(v.comissao_centavos)}</div><div class="s">${v.comissao_pct}% de ${brl(v.liquido_centavos)} líquido</div></div></div>`).join('') || '<p class="vazio">Nenhuma venda com o seu cupom ainda.</p>'}
+  </div>
+  <div class="card"><h2>Comissões por mês</h2>
+    ${D.resumo.filter((m, i) => i === 0 || m.vendas).map((m) => `<div class="linha"><div><div ><b>${esc(nomeMes(m.mes))}</b></div><div class="s">${m.vendas} venda${m.vendas === 1 ? '' : 's'}</div></div>
+      <div class="v"><div>${brl(m.comissao_centavos)}</div>${m.comissao_centavos ? (m.pago_em ? `<span class="tag ok">pago em ${new Date(m.pago_em).toLocaleDateString('pt-BR')}</span>` : '<span class="tag">a receber</span>') : ''}</div></div>`).join('')}
+    <p class="mini" style="margin:10px 0 0">O mês fecha no dia 5 e o Pix cai até o dia 10. Comissão sobre o valor líquido: o que o cliente pagou menos a taxa do Mercado Pago.</p>
+  </div>
+  <p class="mini" style="text-align:center">Este link é só seu. Dúvidas? <a href="https://wa.me/5531998322656" target="_blank" rel="noopener" style="color:var(--burg)">Fale com a ANSEHI</a></p>`;
+  $('#cCop').onclick = () => copiar(D.codigo);
+  document.querySelectorAll('[data-sh]').forEach((b) => (b.onclick = () => {
+    const p = b.dataset.sh, d = p === 'visita' ? D.desc_visita : D.desc_adote;
+    compartilhar(p === 'visita' ? `Use o meu cupom ${D.codigo} e ganhe ${d}% na Visita Fundadora da Vinícola ANSEHI:` : `Use o meu cupom ${D.codigo} e ganhe ${d}% para adotar uma videira na Vinícola ANSEHI:`, D.links[p]);
+  }));
+  document.querySelectorAll('.op button').forEach((b) => (b.onclick = async () => {
+    const campo = b.dataset.p === 'visita' ? 'desc_visita' : 'desc_adote', v = Number(b.dataset.d);
+    if (D[campo] === v) return;
+    try { await api({ [campo]: v }); D[campo] = v; toast('Divisão salva.'); render(); } catch (e) { toast(e.message); }
+  }));
+  $('#cSal').onclick = async (ev) => {
+    const bt = ev.currentTarget; bt.disabled = true; $('#cErr').innerHTML = '';
+    try { await api({ codigo: $('#cNovo').value }); await carregar(); toast('Cupom salvo.'); }
+    catch (e) { $('#cErr').innerHTML = `<div class="erro">${esc(e.message)}</div>`; bt.disabled = false; }
+  };
+}
+
+async function carregar() {
+  try { D = await api(); render(); }
+  catch (e) { $('#nome').textContent = 'Embaixadores ANSEHI'; $('#app').innerHTML = `<div class="card"><p class="vazio">${esc(e.message)}</p></div>`; }
+}
+carregar();
+</script>
+</body>
+</html>

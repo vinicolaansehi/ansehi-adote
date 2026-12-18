@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS pedidos (
   obs TEXT,
   imagem_ok INTEGER NOT NULL DEFAULT 0,  -- aceitou o uso de imagem
   origem TEXT NOT NULL DEFAULT 'site',   -- site ou ket (link de venda do painel)
+  cupom_emb TEXT, embaixador_id INTEGER, desconto_pct INTEGER, comissao_pct INTEGER, -- cupom de embaixador (tabelas no banco ansehi-reservas)
   expira_em INTEGER,
   criado_em INTEGER NOT NULL,
   atualizado_em INTEGER NOT NULL
@@ -49,3 +50,9 @@ CREATE TABLE IF NOT EXISTS meta_log (
   em INTEGER NOT NULL,
   evento TEXT, codigo TEXT, status INTEGER, resposta TEXT
 );
+
+-- Banco já criado (cupom de embaixador):
+-- ALTER TABLE pedidos ADD COLUMN cupom_emb TEXT;
+-- ALTER TABLE pedidos ADD COLUMN embaixador_id INTEGER;
+-- ALTER TABLE pedidos ADD COLUMN desconto_pct INTEGER;
+-- ALTER TABLE pedidos ADD COLUMN comissao_pct INTEGER;

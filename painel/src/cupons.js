@@ -1,0 +1,227 @@
+// Cupons dos Embaixadores ANSEHI e repasse das comissões.
+// Os cupons ficam no banco ansehi-reservas (VISITA), lido pelos dois sites; o controle de repasse fica no DB do painel.
+// Equipe: /api/cupons (GET resumo do mês, POST ativar), /api/cupons/<id> (POST editar), /api/repasses (POST marcar pago).
+// Embaixador (sem login, pela chave secreta da carteira): /carteira/<chave> (página) e /api/carteira/<chave> (GET/POST).
+
+import { PODE, limitesMes, hojeISO } from './regras.js';
+
+export const TETO = { visita: 25, adote: 15 };
+export const OPCOES = { visita: [10, 15, 20], adote: [5, 10] }; // desconto do seguidor; comissão = teto - desconto
+const SITES = { visita: 'https://visita.ansehi.com.br/?c=', adote: 'https://adote.ansehi.com.br/?c=' };
+
+const json = (dados, status = 200) =>
+  new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const erro = (msg, status = 400) => json({ erro: msg }, status);
+export const normalizarCupom = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+const mesAtual = () => hojeISO().slice(0, 7);
+const mesValido = (m) => (/^\d{4}-\d{2}$/.test(m || '') ? m : mesAtual());
+
+function chaveNova() {
+  const a = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return [...crypto.getRandomValues(new Uint8Array(24))].map((b) => a[b % a.length]).join('');
+}
+
+// Código já usado por outro embaixador ou por uma cortesia do site de visitas?
+async function codigoLivre(env, codigo, embId) {
+  const c = await env.VISITA.prepare('SELECT embaixador_id FROM cupons_emb WHERE codigo = ?').bind(codigo).first();
+  if (c && c.embaixador_id !== embId) return false;
+  const k = await env.VISITA.prepare('SELECT codigo FROM cupons WHERE upper(codigo) = ?').bind(codigo).first().catch(() => null);
+  return !k;
+}
+
+async function sugerirCodigo(env, nome, embId) {
+  const partes = String(nome || '').split(/\s+/).map(normalizarCupom).filter((p) => p.length >= 2);
+  const tentativas = [partes[0], partes.slice(0, 2).join(''), partes.join('')].filter((c) => c && c.length >= 4);
+  for (const c of tentativas) if (await codigoLivre(env, c.slice(0, 20), embId)) return c.slice(0, 20);
+  const base = (partes[0] || 'ANSEHI').slice(0, 16);
+  for (let i = 2; i < 100; i++) if (await codigoLivre(env, base + i, embId)) return base + i;
+  return 'EMB' + embId;
+}
+
+// Valida e grava mudanças de código e divisão (usado pela equipe e pela carteira do embaixador).
+async function salvarCupom(env, cupom, b) {
+  const novo = { ...cupom };
+  if ('desc_visita' in b) {
+    const d = Number(b.desc_visita);
+    if (!OPCOES.visita.includes(d)) return { erro: 'Divisão da Visita inválida.' };
+    novo.desc_visita = d;
+  }
+  if ('desc_adote' in b) {
+    const d = Number(b.desc_adote);
+    if (!OPCOES.adote.includes(d)) return { erro: 'Divisão do Adote inválida.' };
+    novo.desc_adote = d;
+  }
+  if ('codigo' in b) {
+    const c = normalizarCupom(b.codigo);
+    if (c.length < 4) return { erro: 'O cupom precisa de 4 a 20 letras ou números.' };
+    if (c !== cupom.codigo) {
+      if (!(await codigoLivre(env, c, cupom.embaixador_id))) return { erro: `O cupom ${c} já está em uso. Escolha outro.` };
+      // O código antigo continua valendo: quem já tem o link não perde o desconto.
+      await env.VISITA.prepare('INSERT OR IGNORE INTO cupons_emb (codigo, embaixador_id, criado_em) VALUES (?,?,?)').bind(c, cupom.embaixador_id, Date.now()).run();
+      novo.codigo = c;
+    }
+  }
+  if ('ativo' in b) novo.ativo = b.ativo ? 1 : 0;
+  await env.VISITA.prepare('UPDATE embaixadores_cupom SET codigo=?, desc_visita=?, desc_adote=?, ativo=?, atualizado_em=? WHERE embaixador_id=?')
+    .bind(novo.codigo, novo.desc_visita, novo.desc_adote, novo.ativo, Date.now(), cupom.embaixador_id).run();
+  return { cupom: novo };
+}
+
+// Taxas do Mercado Pago (em %), cadastradas pela equipe: { pix: 0.99, cartao: { "1": 4.98, "2": ..., "12": ... } }.
+// A comissão do embaixador é calculada sobre o valor líquido (decisão do Gustavo, 18/12/2026).
+export async function lerTaxas(env) {
+  const r = await env.DB.prepare("SELECT valor FROM config WHERE chave = 'taxas_mp'").first();
+  try { return r ? JSON.parse(r.valor) : { pix: null, cartao: {} }; } catch { return { pix: null, cartao: {} }; }
+}
+export function taxaDe(taxas, forma, parcelas) {
+  if (forma === 'pix') return taxas.pix;
+  const c = taxas.cartao || {};
+  const n = Math.max(1, Number(parcelas) || 1);
+  return c[n] ?? null;
+}
+
+// Vendas pagas com cupom de embaixador (Visita + Adote) num intervalo.
+async function vendas(env, ini, fim, embId) {
+  const filtro = embId ? ' AND embaixador_id = ?' : '';
+  const args = embId ? [ini, fim, embId] : [ini, fim];
+  const [v, a] = await Promise.all([
+    env.VISITA.prepare(`SELECT 'visita' AS produto, codigo, nome, data AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
+      FROM reservas WHERE status = 'paga' AND embaixador_id IS NOT NULL AND criado_em >= ? AND criado_em < ?${filtro}`).bind(...args).all(),
+    env.ADOTE.prepare(`SELECT 'adote' AS produto, codigo, nome, plano AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
+      FROM pedidos WHERE status = 'paga' AND embaixador_id IS NOT NULL AND criado_em >= ? AND criado_em < ?${filtro}`).bind(...args).all(),
+  ]);
+  const taxas = await lerTaxas(env);
+  return [...v.results, ...a.results]
+    .map((x) => {
+      const taxa = taxaDe(taxas, x.forma, x.parcelas);
+      const liquido = Math.round(x.valor_centavos * (1 - (taxa || 0) / 100));
+      return { ...x, taxa_pct: taxa, taxa_ok: taxa != null, liquido_centavos: liquido, comissao_centavos: Math.round((liquido * (x.comissao_pct || 0)) / 100) };
+    })
+    .sort((x, y) => y.criado_em - x.criado_em);
+}
+
+function links(codigo) {
+  return { visita: SITES.visita + codigo, adote: SITES.adote + codigo };
+}
+
+// ---------- Equipe (logada) ----------
+export async function rotasCupons(req, env, u, url, registrar) {
+  if (!PODE.embaixadores.includes(u.perfil)) return erro('Sem acesso.', 403);
+  const p = url.pathname, m = req.method;
+
+  if (p === '/api/cupons' && m === 'GET') {
+    const mes = mesValido(url.searchParams.get('mes'));
+    const [ini, fim] = limitesMes(mes);
+    const [cupons, lista, pagos] = await Promise.all([
+      env.VISITA.prepare('SELECT * FROM embaixadores_cupom ORDER BY codigo').all(),
+      vendas(env, ini, fim),
+      env.DB.prepare('SELECT * FROM repasses WHERE mes = ?').bind(mes).all(),
+    ]);
+    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp FROM embaixadores').all()).results.map((e) => [e.id, e]));
+    const pagoDe = Object.fromEntries(pagos.results.map((r) => [r.embaixador_id, r]));
+    const itens = cupons.results.map((c) => {
+      const vs = lista.filter((x) => x.embaixador_id === c.embaixador_id);
+      return {
+        ...c, emb: nomes[c.embaixador_id] || null, links: links(c.codigo),
+        vendas: vs.length, vendido_centavos: vs.reduce((s, x) => s + x.valor_centavos, 0),
+        comissao_centavos: vs.reduce((s, x) => s + x.comissao_centavos, 0), repasse: pagoDe[c.embaixador_id] || null,
+      };
+    });
+    return json({ mes, itens, vendas: lista.map((x) => ({ ...x, emb: nomes[x.embaixador_id]?.nome || null })), teto: TETO, opcoes: OPCOES, taxas: await lerTaxas(env) });
+  }
+
+  if (p === '/api/cupons' && m === 'POST') {
+    const b = (await req.json().catch(() => null)) || {};
+    const emb = await env.DB.prepare('SELECT id, nome FROM embaixadores WHERE id = ?').bind(Number(b.embaixador_id)).first();
+    if (!emb) return erro('Perfil não encontrado.', 404);
+    const ja = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE embaixador_id = ?').bind(emb.id).first();
+    if (ja) return json({ ok: true, cupom: ja });
+    const codigo = await sugerirCodigo(env, emb.nome, emb.id), agora = Date.now();
+    await env.VISITA.batch([
+      env.VISITA.prepare('INSERT INTO embaixadores_cupom (embaixador_id, nome, codigo, desc_visita, desc_adote, token, ativo, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,1,?,?)')
+        .bind(emb.id, emb.nome, codigo, 10, 5, chaveNova(), agora, agora),
+      env.VISITA.prepare('INSERT OR IGNORE INTO cupons_emb (codigo, embaixador_id, criado_em) VALUES (?,?,?)').bind(codigo, emb.id, agora),
+    ]);
+    await registrar(env, u, 'ativou cupom de embaixador', emb.nome, { codigo });
+    return json({ ok: true, cupom: await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE embaixador_id = ?').bind(emb.id).first() });
+  }
+
+  if (p === '/api/cupons/taxas' && m === 'POST') {
+    if (u.perfil !== 'socio') return erro('Só sócio muda as taxas.', 403);
+    const b = (await req.json().catch(() => null)) || {};
+    const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return n >= 0 && n < 50 ? Math.round(n * 100) / 100 : NaN; };
+    const t = { pix: num(b.pix), cartao: {} };
+    for (let i = 1; i <= 12; i++) t.cartao[i] = num(b.cartao?.[i]);
+    if (Number.isNaN(t.pix) || Object.values(t.cartao).some(Number.isNaN)) return erro('Taxa inválida. Use números como 4,98.');
+    await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('taxas_mp', ?)").bind(JSON.stringify(t)).run();
+    await registrar(env, u, 'mudou as taxas do Mercado Pago', 'comissão de embaixador', t);
+    return json({ ok: true, taxas: t });
+  }
+  const x = p.match(/^\/api\/cupons\/(\d+)$/);
+  if (x && m === 'POST') {
+    const cupom = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE embaixador_id = ?').bind(Number(x[1])).first();
+    if (!cupom) return erro('Cupom não encontrado.', 404);
+    const b = (await req.json().catch(() => null)) || {};
+    if (b.nova_chave) {
+      const token = chaveNova();
+      await env.VISITA.prepare('UPDATE embaixadores_cupom SET token=?, atualizado_em=? WHERE embaixador_id=?').bind(token, Date.now(), cupom.embaixador_id).run();
+      await registrar(env, u, 'trocou link da carteira', cupom.nome, null);
+      return json({ ok: true, cupom: { ...cupom, token } });
+    }
+    const r = await salvarCupom(env, cupom, b);
+    if (r.erro) return erro(r.erro);
+    await registrar(env, u, 'editou cupom de embaixador', cupom.nome, b);
+    return json({ ok: true, cupom: r.cupom });
+  }
+
+  if (p === '/api/repasses' && m === 'POST') {
+    const b = (await req.json().catch(() => null)) || {};
+    const id = Number(b.embaixador_id), mes = mesValido(b.mes);
+    const cupom = await env.VISITA.prepare('SELECT nome FROM embaixadores_cupom WHERE embaixador_id = ?').bind(id).first();
+    if (!cupom) return erro('Cupom não encontrado.', 404);
+    if (b.pago) {
+      const [ini, fim] = limitesMes(mes);
+      const valor = (await vendas(env, ini, fim, id)).reduce((s, v) => s + v.comissao_centavos, 0);
+      await env.DB.prepare('INSERT OR REPLACE INTO repasses (embaixador_id, mes, valor_centavos, pago_em, por) VALUES (?,?,?,?,?)')
+        .bind(id, mes, valor, Date.now(), u.nome).run();
+      await registrar(env, u, 'marcou repasse pago', cupom.nome, { mes, valor_centavos: valor });
+    } else {
+      await env.DB.prepare('DELETE FROM repasses WHERE embaixador_id = ? AND mes = ?').bind(id, mes).run();
+      await registrar(env, u, 'desmarcou repasse', cupom.nome, { mes });
+    }
+    return json({ ok: true });
+  }
+  return erro('Rota não encontrada', 404);
+}
+
+// ---------- Carteira do embaixador (sem login, pela chave) ----------
+export async function rotasCarteira(req, env, token) {
+  const cupom = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE token = ? AND ativo = 1').bind(token).first();
+  if (!cupom) return erro('Carteira não encontrada. Fale com a equipe ANSEHI.', 404);
+  if (req.method === 'POST') {
+    const b = (await req.json().catch(() => null)) || {};
+    const r = await salvarCupom(env, cupom, { ...('codigo' in b ? { codigo: b.codigo } : {}), ...('desc_visita' in b ? { desc_visita: b.desc_visita } : {}), ...('desc_adote' in b ? { desc_adote: b.desc_adote } : {}) });
+    if (r.erro) return erro(r.erro);
+    await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)')
+      .bind(Date.now(), cupom.nome, 'embaixador mudou o cupom na carteira', cupom.nome, JSON.stringify(b).slice(0, 2000)).run();
+    return json({ ok: true });
+  }
+  // Últimos 6 meses
+  const meses = [];
+  let [y, mm] = mesAtual().split('-').map(Number);
+  for (let i = 0; i < 6; i++) { meses.push(`${y}-${String(mm).padStart(2, '0')}`); if (--mm === 0) { mm = 12; y--; } }
+  const ini = limitesMes(meses[meses.length - 1])[0], fim = limitesMes(meses[0])[1];
+  const lista = await vendas(env, ini, fim, cupom.embaixador_id);
+  const pagos = Object.fromEntries((await env.DB.prepare('SELECT mes, pago_em FROM repasses WHERE embaixador_id = ?').bind(cupom.embaixador_id).all()).results.map((r) => [r.mes, r.pago_em]));
+  const mesDe = (t) => hojeISO(t).slice(0, 7);
+  const resumo = meses.map((m) => {
+    const vs = lista.filter((v) => mesDe(v.criado_em) === m);
+    return { mes: m, vendas: vs.length, comissao_centavos: vs.reduce((s, v) => s + v.comissao_centavos, 0), pago_em: pagos[m] || null };
+  });
+  return json({
+    nome: cupom.nome, codigo: cupom.codigo, desc_visita: cupom.desc_visita, desc_adote: cupom.desc_adote,
+    teto: TETO, opcoes: OPCOES, links: links(cupom.codigo), resumo,
+    // Sem nome ou contato do cliente: só o que o embaixador precisa para conferir.
+    vendas: lista.slice(0, 30).map((v) => ({ produto: v.produto, em: v.criado_em, valor_centavos: v.valor_centavos, liquido_centavos: v.liquido_centavos, desconto_pct: v.desconto_pct, comissao_pct: v.comissao_pct, comissao_centavos: v.comissao_centavos })),
+  });
+}
