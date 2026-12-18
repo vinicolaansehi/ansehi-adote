@@ -60,7 +60,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env)]));
   },
 };
 
@@ -820,6 +820,23 @@ export function mensagemAbandono(r, quem = '') {
   const como = r.forma === 'pix' ? 'o Pix não foi concluído' : 'o pagamento no cartão não foi concluído';
   const eu = String(quem || '').trim().split(/\s+/)[0];
   return `Oi${nomeFmt ? ', ' + nomeFmt : ''}! Aqui é ${eu ? eu + ', da' : 'da'} Vinícola ANSEHI 🍷 Vi que você começou a reserva da Visita Fundadora para ${data} (${r.pessoas} ${r.pessoas > 1 ? 'pessoas' : 'pessoa'}), mas ${como}. Posso te ajudar a finalizar? Se preferir, te mando um link de pagamento por aqui.`;
+}
+
+// Possível vazamento de cupom de embaixador: 5 ou mais vendas pagas com o mesmo cupom em 24 horas (Visita + Adote).
+// Um aviso por cupom por dia, só para sócios.
+const CUPOM_ALTA = 5;
+async function avisarCupomEmAlta(env) {
+  const agora = Date.now(), desde = agora - 24 * 3600e3;
+  const q = (db, t) => db.prepare(`SELECT cupom_emb AS c, count(*) AS n FROM ${t} WHERE status = 'paga' AND cupom_emb IS NOT NULL AND criado_em >= ? GROUP BY 1`).bind(desde).all().then((r) => r.results).catch(() => []);
+  const [a, b] = await Promise.all([q(env.VISITA, 'reservas'), q(env.ADOTE, 'pedidos')]);
+  const tot = {};
+  for (const r of [...a, ...b]) tot[r.c] = (tot[r.c] || 0) + r.n;
+  for (const [c, n] of Object.entries(tot)) {
+    if (n < CUPOM_ALTA) continue;
+    const ins = await env.DB.prepare('INSERT OR IGNORE INTO avisos_enviados (codigo, em) VALUES (?, ?)').bind(`cupom:${c}:${new Date(agora - 3 * 3600e3).toISOString().slice(0, 10)}`, agora).run();
+    if (!ins.meta.changes) continue;
+    await avisar(env, ['socio'], { titulo: `Cupom ${c} em alta: ${n} vendas em 24h`, corpo: 'Pode ser sucesso do embaixador ou o cupom vazou. Confira em Influência › Cupons e repasses.', url: '/#influencia', tag: `cupom-${c}` });
+  }
 }
 
 async function avisarAbandonos(env) {
