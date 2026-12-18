@@ -117,7 +117,7 @@ export async function rotasCupons(req, env, u, url, registrar) {
       vendas(env, ini, fim),
       env.DB.prepare('SELECT * FROM repasses WHERE mes = ?').bind(mes).all(),
     ]);
-    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp, videira, placa_frase, genero, desde FROM embaixadores').all()).results.map((e) => [e.id, e]));
+    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp, videira, placa_frase, placa_nome, placa_conf_em, placa_feita_em, genero, desde, (foto IS NOT NULL) AS tem_foto FROM embaixadores').all()).results.map((e) => [e.id, e]));
     const pagoDe = Object.fromEntries(pagos.results.map((r) => [r.embaixador_id, r]));
     const itens = cupons.results.map((c) => {
       const vs = lista.filter((x) => x.embaixador_id === c.embaixador_id);
@@ -127,7 +127,7 @@ export async function rotasCupons(req, env, u, url, registrar) {
         comissao_centavos: vs.reduce((s, x) => s + x.comissao_centavos, 0), repasse: pagoDe[c.embaixador_id] || null,
       };
     });
-    return json({ mes, itens, vendas: lista.map((x) => ({ ...x, emb: nomes[x.embaixador_id]?.nome || null })), teto: TETO, opcoes: OPCOES, taxas: await lerTaxas(env) });
+    return json({ mes, itens, vendas: lista.map((x) => ({ ...x, emb: nomes[x.embaixador_id]?.nome || null })), teto: TETO, opcoes: OPCOES, taxas: await lerTaxas(env), videos: await lerVideos(env) });
   }
 
   if (p === '/api/cupons' && m === 'POST') {
@@ -157,6 +157,17 @@ export async function rotasCupons(req, env, u, url, registrar) {
     await registrar(env, u, 'mudou as taxas do Mercado Pago', 'comissão de embaixador', t);
     return json({ ok: true, taxas: t });
   }
+  if (p === '/api/cupons/videos' && m === 'POST') {
+    if (u.perfil !== 'socio') return erro('Só sócio muda os vídeos.', 403);
+    const b = (await req.json().catch(() => null)) || {};
+    const lista = String(b.texto || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((l) => l[0] && l[1])
+      .map(([titulo, url]) => ({ titulo: titulo.slice(0, 80), url })).filter((v) => /^(https:\/\/|\/app-vid\/)/.test(v.url)).slice(0, 20);
+    await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('emb_videos', ?)").bind(JSON.stringify(lista)).run();
+    await registrar(env, u, 'mudou os vídeos do app do embaixador', 'embaixadores', lista);
+    return json({ ok: true, videos: lista });
+  }
+  const px = p.match(/^\/api\/cupons\/(\d+)\/placa$/);
+  if (px && m === 'POST') return await salvarPlacaEquipe(env, u, Number(px[1]), (await req.json().catch(() => null)) || {}, registrar);
   const vx = p.match(/^\/api\/cupons\/(\d+)\/videira$/);
   if (vx && m === 'POST') return await salvarVideiraEmb(env, u, Number(vx[1]), (await req.json().catch(() => null)) || {}, registrar);
   const x = p.match(/^\/api\/cupons\/(\d+)$/);
@@ -202,6 +213,7 @@ export async function rotasCarteira(req, env, token) {
   if (!cupom) return erro('Carteira não encontrada. Fale com a equipe ANSEHI.', 404);
   if (req.method === 'POST') {
     const b = (await req.json().catch(() => null)) || {};
+    if (b.placa) return await confirmarPlaca(env, cupom, b.placa);
     const r = await salvarCupom(env, cupom, { ...('codigo' in b ? { codigo: b.codigo } : {}), ...('desc_visita' in b ? { desc_visita: b.desc_visita } : {}), ...('desc_adote' in b ? { desc_adote: b.desc_adote } : {}) });
     if (r.erro) return erro(r.erro);
     await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)')
@@ -220,7 +232,10 @@ export async function rotasCarteira(req, env, token) {
     const vs = lista.filter((v) => mesDe(v.criado_em) === m);
     return { mes: m, vendas: vs.length, comissao_centavos: vs.reduce((s, v) => s + v.comissao_centavos, 0), pago_em: pagos[m] || null };
   });
+  const emb = await env.DB.prepare('SELECT nome, videira, placa_nome, placa_frase, placa_conf_em, desde FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
   return json({
+    placa: emb ? { nome: emb.placa_nome || limparNome(emb.nome), frase: emb.placa_frase || '', videira: idPlaca(emb.videira || ''), desde: emb.desde, confirmada_em: emb.placa_conf_em || null } : null,
+    videos: await lerVideos(env),
     nome: cupom.nome, codigo: cupom.codigo, desc_visita: cupom.desc_visita, desc_adote: cupom.desc_adote,
     teto: TETO, opcoes: OPCOES, links: links(cupom.codigo), resumo,
     // Sem nome ou contato do cliente: só o que o embaixador precisa para conferir.
@@ -255,6 +270,64 @@ async function salvarVideiraEmb(env, u, id, b, registrar) {
   return json({ ok: true, videira: chave, placa: idPlaca(chave) });
 }
 
+// ---------- Placa e boas-vindas do embaixador ----------
+const limparNome = (n) => String(n || '').replace(/\s*\(.*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+export const LIM_PLACA = { nome: 40, frase: 90 };
+// Foto: JPEG em data URL, já reduzida no celular (360 px). Até ~200 KB.
+const fotoValida = (f) => typeof f === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f) && f.length < 280000;
+
+// Vídeos da aba Embaixador do app. A equipe troca em Influência › Cupons e repasses (só sócio).
+const VIDEOS_PADRAO = [
+  { titulo: 'Convite para a Visita Fundadora', url: '/app-vid/convite.mp4' },
+  { titulo: 'Quem já visitou conta', url: '/app-vid/ja-visitou.mp4' },
+];
+async function lerVideos(env) {
+  const r = await env.DB.prepare("SELECT valor FROM config WHERE chave = 'emb_videos'").first().catch(() => null);
+  try { return r ? JSON.parse(r.valor) : VIDEOS_PADRAO; } catch { return VIDEOS_PADRAO; }
+}
+
+// O embaixador confirma nome e frase da placa uma vez (tela de boas-vindas do app). Depois, só a equipe muda.
+async function confirmarPlaca(env, cupom, b) {
+  const emb = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
+  if (!emb) return erro('Perfil não encontrado.', 404);
+  if (emb.placa_conf_em) return erro('A sua placa já foi confirmada. Para mudar, fale com a equipe ANSEHI.', 409);
+  const nome = limparNome(b.nome).slice(0, LIM_PLACA.nome), frase = String(b.frase || '').replace(/\s+/g, ' ').trim().replace(/^["“”]+|["“”]+$/g, '').slice(0, LIM_PLACA.frase);
+  if (nome.length < 2) return erro('Escreva o nome que vai na placa.');
+  if (frase.length < 3) return erro('Escreva a frase da placa.');
+  if (b.aceite !== true) return erro('Confirme que conferiu o nome e a frase.');
+  if (b.foto && !fotoValida(b.foto)) return erro('Não deu para usar essa foto. Tente outra.');
+  const agora = Date.now();
+  await env.DB.prepare(`UPDATE embaixadores SET placa_nome = ?, placa_frase = ?, placa_conf_em = ?, foto = COALESCE(?, foto), atualizado_em = ? WHERE id = ?`)
+    .bind(nome, frase, agora, b.foto || null, agora, emb.id).run();
+  await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)')
+    .bind(agora, emb.nome, 'embaixador confirmou a placa', emb.nome, JSON.stringify({ nome, frase, foto: !!b.foto })).run();
+  return json({ ok: true, placa: { nome, frase, confirmada_em: agora } });
+}
+
+// Equipe: corrigir a placa, trocar a foto, marcar a placa como feita (arte pronta / enviada à gráfica) ou liberar nova confirmação.
+async function salvarPlacaEquipe(env, u, id, b, registrar) {
+  const emb = await env.DB.prepare('SELECT * FROM embaixadores WHERE id = ?').bind(id).first();
+  if (!emb) return erro('Perfil não encontrado.', 404);
+  const sets = [], vals = [];
+  if ('placa_nome' in b) { sets.push('placa_nome = ?'); vals.push(limparNome(b.placa_nome).slice(0, LIM_PLACA.nome) || null); }
+  if ('placa_frase' in b) { sets.push('placa_frase = ?'); vals.push(String(b.placa_frase || '').trim().slice(0, LIM_PLACA.frase) || null); }
+  if ('foto' in b) { if (b.foto && !fotoValida(b.foto)) return erro('Foto inválida.'); sets.push('foto = ?'); vals.push(b.foto || null); }
+  if ('feita' in b) { sets.push('placa_feita_em = ?'); vals.push(b.feita ? Date.now() : null); }
+  if (b.reabrir) { sets.push('placa_conf_em = NULL', 'placa_feita_em = NULL'); }
+  if (!sets.length) return erro('Nada para salvar.');
+  await env.DB.prepare(`UPDATE embaixadores SET ${sets.join(', ')}, atualizado_em = ? WHERE id = ?`).bind(...vals, Date.now(), id).run();
+  await registrar(env, u, 'editou a placa do embaixador', emb.nome, { ...b, foto: 'foto' in b ? (b.foto ? 'nova' : 'removida') : undefined });
+  return json({ ok: true });
+}
+
+// Foto do embaixador para o app (/app-foto/<id>.jpg). Fotos de perfil públicas de criadores, sem dado sensível.
+export async function servirFotoEmb(env, id) {
+  const r = await env.DB.prepare('SELECT foto FROM embaixadores WHERE id = ?').bind(id).first();
+  if (!r || !r.foto) return new Response('', { status: 404 });
+  const bin = Uint8Array.from(atob(r.foto.split(',')[1]), (c) => c.charCodeAt(0));
+  return new Response(bin, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=300' } });
+}
+
 const htmlResp = (h, status = 200) => new Response(h, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 const paginaSimples = (tit, txt) => htmlResp(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ANSEHI</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#431400;color:#F6EEDC;font:17px/1.5 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}img{width:150px}h1{font:400 26px/1.2 Georgia,serif;margin:20px 0 8px}p{max-width:34ch;margin:0 auto;opacity:.85}a{color:#DBDF71}</style></head><body><div><img src="/app-img/logo.png" alt="ANSEHI Vinícola"><h1>${tit}</h1><p>${txt}</p></div></body></html>`);
 
@@ -271,13 +344,14 @@ export async function servirAppEmbaixador(req, env, url, token, sufixo) {
   const v = lerChave(emb?.videira);
   if (!emb || !v) return paginaSimples('Seu app está quase pronto', 'A equipe ANSEHI está preparando a sua videira. Assim que ela estiver no lugar, este mesmo link abre o seu app.');
   const [y, mm, d] = (emb.desde || hojeISO()).split('-');
-  const nome = String(emb.nome).replace(/\s*\(.*\)\s*/g, ' ').trim();
-  const row = { t: emb.genero === 'f' ? 'Madrinha' : 'Padrinho', id: 'emb-' + emb.id, nome, ola: nome.split(/\s+/)[0], b: v.bancada, f: v.fileira, p: v.numero, d: `${d}/${mm}/${y}`,
-    q: emb.placa_frase || 'Uma videira para contar a história da ANSEHI desde o começo.', foto: null, plano: null, em: [], cb: null, emb: 1, ct: token };
+  const nome = limparNome(emb.nome), fu = (e) => (e.tem_foto || e.foto ? `/app-foto/${e.id}.jpg?v=${e.atualizado_em || 0}` : null);
+  const row = { t: emb.genero === 'f' ? 'Madrinha' : 'Padrinho', id: 'emb-' + emb.id, nome: emb.placa_nome || nome, ola: nome.split(/\s+/)[0], b: v.bancada, f: v.fileira, p: v.numero, d: `${d}/${mm}/${y}`,
+    q: emb.placa_frase || 'Uma videira para contar a história da ANSEHI desde o começo.', foto: null, fu: fu(emb), plano: null, em: [], cb: null, emb: 1, ct: token,
+    onb: emb.placa_conf_em ? 0 : 1, pn: emb.placa_nome || nome, qf: emb.placa_frase || '', ig: emb.instagram || '' };
   // Lista "Embaixadores ANSEHI": quem já tem cupom ativo e videira.
   const ativos = new Set((await env.VISITA.prepare('SELECT embaixador_id FROM embaixadores_cupom WHERE ativo = 1').all()).results.map((r) => r.embaixador_id));
-  const lista = (await env.DB.prepare("SELECT id, nome, instagram, placa_frase FROM embaixadores WHERE videira IS NOT NULL ORDER BY nome").all()).results
-    .filter((e) => ativos.has(e.id)).map((e) => ({ nome: String(e.nome).replace(/\s*\(.*\)\s*/g, ' ').trim(), ig: e.instagram || '', foto: null, q: e.placa_frase || '', r: '' }));
+  const lista = (await env.DB.prepare("SELECT id, nome, instagram, placa_frase, placa_nome, atualizado_em, (foto IS NOT NULL) AS tem_foto FROM embaixadores WHERE videira IS NOT NULL AND coalesce(tipo, '') <> 'teste' ORDER BY nome").all()).results
+    .filter((e) => ativos.has(e.id)).map((e) => ({ nome: limparNome(e.nome), ig: e.instagram || '', foto: fu(e), q: e.placa_frase || '', r: '' }));
   const tpl = await (await env.ASSETS.fetch(new Request(new URL('/app-emb', url)))).text();
   const js = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
   const page = tpl.replace('/*__M__*/', js(row)).replace('/*__EMB__*/', lista.map(js).join(',\n '))

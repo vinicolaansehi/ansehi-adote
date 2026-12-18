@@ -1148,7 +1148,8 @@ const filtroEmb = { quem: null, etapa: '', eixo: '', prio: '', busca: '', vista:
 const segVistaEmb = () => `<div class="seg" id="sVista" style="margin-bottom:12px"><button data-v="perfis" class="${filtroEmb.vista === 'perfis' ? 'on' : ''}">Perfis</button><button data-v="cupons" class="${filtroEmb.vista === 'cupons' ? 'on' : ''}">Cupons e repasses</button></div>`;
 const ligarVistaEmb = (el) => el.querySelectorAll('#sVista button').forEach((b) => (b.onclick = () => { filtroEmb.vista = b.dataset.v; telaInfluencia(el); }));
 const linkApp = (c) => location.origin + '/app/' + c.token + '/';
-const msgCarteira = (nome, c) => `Oi, ${primeiroNome(nome)}! Este é o seu app de Embaixador ANSEHI: ${linkApp(c)}\n\nAbra no celular e instale na tela de início. Lá você acompanha a sua videira e, na aba Carteira, vê o seu cupom ${c.codigo}, escolhe quanto o seu público ganha de desconto e quanto fica de comissão para você, e acompanha as vendas do mês. O link é só seu, não compartilhe.`;
+const msgCarteira = (nome, c) => `Oi, ${primeiroNome(nome)}! Este é o seu app de Embaixador ANSEHI: ${linkApp(c)}\n\nAbra no celular. Na primeira vez, você confirma o nome e a frase da sua placa. Depois, instale na tela de início: lá você acompanha a sua videira, encontra na aba Embaixador tudo o que precisa para divulgar a Visita Fundadora e o Adote uma Videira, e na aba Carteira escolhe o nome do seu cupom ${c.codigo}, quanto o seu público ganha de desconto e acompanha as suas comissões. O link é só seu, não compartilhe.`;
+const fotoRedonda = (f) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'), L = 360; c.width = c.height = L; const r = Math.max(L / im.width, L / im.height); c.getContext('2d').drawImage(im, (L - im.width * r) / 2, (L - im.height * r) / 2, im.width * r, im.height * r); ok(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = no; im.src = URL.createObjectURL(f); });
 const placaDe = (k) => { const m = /^([A-Za-z]+)\|(\d)\|\w+\|(\d+)$/.exec(k || ''); return m ? `${m[1]} F${m[2]} #${String(m[3]).padStart(3, '0')}` : ''; };
 const nomeMes = (m) => { const [y, mm] = m.split('-').map(Number); const t = new Date(y, mm - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 const mesMais = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -1164,6 +1165,8 @@ async function telaCupons(el) {
   const tx = d.taxas || { pix: null, cartao: {} };
   const vT = (v) => (v == null ? '' : String(v).replace('.', ','));
   const formaTxt = (v) => (v.forma === 'pix' ? 'Pix' : `cartão ${v.parcelas || 1}x`);
+  const placas = d.itens.filter((x) => x.emb && x.emb.placa_conf_em && !x.emb.placa_feita_em);
+  const dataLonga = (iso) => { if (!iso) return ''; const [y, m, dd] = iso.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }); };
   el.innerHTML = segVistaEmb() + `<div class="barra" style="justify-content:space-between;align-items:center;margin-bottom:10px">
       <button class="btn sec peq" id="mAnt">‹</button><b >${esc(nomeMes(d.mes))}</b><button class="btn sec peq" id="mProx">›</button></div>
     <div class="kpis">
@@ -1179,12 +1182,19 @@ async function telaCupons(el) {
         <div class="v"><div>${brl(x.comissao_centavos)}</div>${x.comissao_centavos || x.repasse ? (x.repasse ? `<div class="s">pago ${brl(x.repasse.valor_centavos)} em ${new Date(x.repasse.pago_em).toLocaleDateString('pt-BR')} · ${esc(x.repasse.por || '')}</div>${falta(x) ? `<div class="s" style="color:var(--burg)">venda nova: falta ${brl(falta(x))}</div><button class="btn peq" data-rep="${x.embaixador_id}" data-p="1">Marcar tudo pago</button> ` : ''}<button class="btn sec peq" data-rep="${x.embaixador_id}" data-p="0">Desfazer</button>` : `<button class="btn peq" data-rep="${x.embaixador_id}" data-p="1">Marcar pago</button>`) : ''}</div></div>`).join('') || '<p class="vazio">Nenhum embaixador com app ainda. Abra a ficha de quem aceitou e toque em Gerar link do app.</p>'}</div>
     ${d.vendas.length ? `<div class="tit"><h2>Vendas do mês</h2></div><div class="card">${d.vendas.map((v) => `<div class="linha"><div><div class="t">${esc(v.nome || v.codigo)}</div><div class="s">${prod[v.produto]} · ${esc(v.codigo)} · cupom ${esc(v.cupom_emb)} (${esc(v.emb || '')}) · ${quando(v.criado_em)}</div></div>
       <div class="v"><div>${brl(v.valor_centavos)}</div><div class="s">${formaTxt(v)} · líquido ${brl(v.liquido_centavos)}${v.taxa_ok ? '' : ' (sem taxa)'}</div><div class="s">${v.desconto_pct}% desc. · comissão ${v.comissao_pct}% = ${brl(v.comissao_centavos)}</div></div></div>`).join('')}</div>` : ''}
+    ${placas.length ? `<div class="tit"><h2>Placas para fazer</h2></div><div class="card"><p class="mini" style="margin:0 0 8px">Confirmadas pelo embaixador no app. Para montar no Canva, peça aqui no projeto: "gerar as placas dos embaixadores". Depois marque Arte pronta na ficha.</p>${placas.map((x) => `<div class="linha"><div><div class="t">${esc(x.emb.placa_nome || x.emb.nome)}</div><div class="s">“${esc(x.emb.placa_frase || '')}”</div><div class="s">ID: ${esc(placaDe(x.emb.videira))} · Adoção: ${esc(dataLonga(x.emb.desde))}</div></div><div class="v"><div class="s">confirmada em ${new Date(x.emb.placa_conf_em).toLocaleDateString('pt-BR')}</div></div></div>`).join('')}</div>` : ''}
+    <div class="tit"><h2>Vídeos do app</h2></div>
+    <div class="card"><p class="mini" style="margin:0 0 8px">Aparecem na aba Embaixador do app, para baixar e postar. Um por linha: título | link (https).</p>
+      <textarea id="vidTx" rows="4" style="width:100%" ${EU.perfil === 'socio' ? '' : 'readonly'}>${esc((d.videos || []).map((v) => v.titulo + ' | ' + v.url).join('\n'))}</textarea>
+      ${EU.perfil === 'socio' ? '<button class="btn peq" id="vidSal" style="margin-top:8px">Salvar vídeos</button>' : ''}</div>
     <div class="tit"><h2>Taxas do Mercado Pago</h2></div>
     <div class="card"><p class="mini" style="margin:0 0 8px">Em %, como aparecem na sua conta do Mercado Pago. Usadas só para calcular o líquido da comissão. Só sócio altera.</p>
       <div class="g2"><div><label>Pix</label><input id="txPix" inputmode="decimal" value="${vT(tx.pix)}" placeholder="[A DEFINIR]"></div><div></div></div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${Array.from({ length: 12 }, (_, i) => `<div><label>Cartão ${i + 1}x</label><input data-tx="${i + 1}" inputmode="decimal" value="${vT(tx.cartao?.[i + 1])}"></div>`).join('')}</div>
       ${EU.perfil === 'socio' ? '<button class="btn peq" id="txSal" style="margin-top:10px">Salvar taxas</button>' : ''}</div>`;
   ligarVistaEmb(el);
+  const vs = $('#vidSal', el);
+  if (vs) vs.onclick = async () => { try { await api('cupons/videos', { method: 'POST', body: { texto: $('#vidTx', el).value } }); toast('Vídeos salvos.'); telaCupons(el); } catch (e) { toast(e.message); } };
   const txs = $('#txSal', el);
   if (txs) txs.onclick = async () => { const cartao = {}; el.querySelectorAll('[data-tx]').forEach((i) => (cartao[i.dataset.tx] = i.value.trim())); try { await api('cupons/taxas', { method: 'POST', body: { pix: $('#txPix', el).value.trim(), cartao } }); toast('Taxas salvas.'); telaCupons(el); } catch (e) { toast(e.message); } };
   $('#mAnt', el).onclick = () => { filtroEmb.mes = mesMais(d.mes, -1); telaCupons(el); };
@@ -1307,14 +1317,27 @@ async function cupomNaFicha(e, box) {
     <div style="border-top:1px solid var(--line);margin:14px 0 4px;padding-top:10px"><b>Videira e app</b>
       <p class="mini" style="margin:2px 0 0">Videira com placa e app, sem plano, vinhos, cashback ou outros benefícios de padrinho. A videira sai da venda no site do Adote.</p></div>
     <div class="g2"><div><label>Videira (como na placa)</label><input id="cVid" placeholder="Raiz F3 #27" value="${esc(placaDe(x.videira))}"></div><div><label>No app aparece como</label><select id="cGen"><option value="m">Embaixador</option><option value="f" ${x.genero === 'f' ? 'selected' : ''}>Embaixadora</option></select></div></div>
-    <label>Frase da placa</label><input id="cFr" maxlength="80" value="${esc(x.placa_frase || '')}" placeholder="Frase personalizada da pessoa">
     <button type="button" class="btn peq" id="cVidS" style="margin-top:8px">${x.videira ? 'Salvar videira' : 'Definir videira'}</button>
+    <div style="border-top:1px solid var(--line);margin:14px 0 4px;padding-top:10px"><b>Placa e foto</b>
+      <p class="mini" style="margin:2px 0 0">${x.placa_conf_em ? `Confirmada pelo embaixador no app em ${new Date(x.placa_conf_em).toLocaleDateString('pt-BR')}.` : 'O embaixador confirma o nome e a frase na primeira vez que abre o app.'}${x.placa_feita_em ? ` Arte pronta em ${new Date(x.placa_feita_em).toLocaleDateString('pt-BR')}.` : ''}</p></div>
+    <div style="display:flex;gap:12px;align-items:center;margin:8px 0">${x.tem_foto ? `<img src="/app-foto/${e.id}.jpg?v=${Date.now()}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover">` : '<div style="width:56px;height:56px;border-radius:50%;background:#eee;display:grid;place-items:center;font-size:12px;color:#888">sem foto</div>'}
+      <label class="btn sec peq" style="margin:0;cursor:pointer">${x.tem_foto ? 'Trocar foto' : 'Pôr foto'}<input type="file" id="cFoto" accept="image/*" hidden></label>${x.tem_foto ? '<button type="button" class="btn sec peq" id="cFotoX">Tirar</button>' : ''}</div>
+    <p class="mini" style="margin:0 0 6px">A foto aparece na abertura e no perfil do app. Se a equipe não puser, o próprio embaixador pode escolher na abertura.</p>
+    <label>Nome na placa</label><input id="cPn" maxlength="40" value="${esc(x.placa_nome || '')}" placeholder="${esc(e.nome.replace(/\s*\(.*\)\s*/g, ' ').trim())}">
+    <label>Frase da placa</label><input id="cFr" maxlength="90" value="${esc(x.placa_frase || '')}" placeholder="Frase personalizada da pessoa">
+    <div class="barra" style="margin-top:8px"><button type="button" class="btn peq" id="cPlS">Salvar placa</button>${x.placa_conf_em ? `<button type="button" class="btn sec peq" id="cPlF">${x.placa_feita_em ? 'Desmarcar arte pronta' : 'Marcar arte pronta'}</button><button type="button" class="btn sec peq" id="cPlR">Pedir nova confirmação</button>` : ''}</div>
     <label>App do embaixador (link só dele)</label>${campoCopiar(linkApp(c))}
     ${x.videira ? '' : '<p class="mini" style="margin:4px 0 0">Defina a videira antes de mandar: sem ela, o link mostra "Seu app está quase pronto".</p>'}
     <div class="barra" style="margin-top:8px">${e.whatsapp ? `<a class="btn peq" style="text-decoration:none;background:#1f7a4a" target="_blank" rel="noopener" href="https://wa.me/${waNum(e.whatsapp)}?text=${encodeURIComponent(msgCarteira(e.nome, c))}">Mandar app no WhatsApp</a>` : `<button type="button" class="btn peq" data-copiar="${esc(msgCarteira(e.nome, c))}">Copiar mensagem do app</button>`}<button type="button" class="btn sec peq" id="cChave">Trocar link do app</button></div>
     <p class="mini" style="margin:6px 0 0">Ao trocar o cupom, o código antigo continua valendo para quem já tem o link. Trocar o link do app desliga o link anterior.</p>`;
   ligarCopiar(box);
-  $('#cVidS', box).onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try { const r = await api(`cupons/${e.id}/videira`, { method: 'POST', body: { videira: $('#cVid', box).value, genero: $('#cGen', box).value, placa_frase: $('#cFr', box).value } }); toast(`Videira ${r.placa} do embaixador.`); cupomNaFicha(e, box); } catch (x2) { toast(x2.message); bt.disabled = false; } };
+  $('#cVidS', box).onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try { const r = await api(`cupons/${e.id}/videira`, { method: 'POST', body: { videira: $('#cVid', box).value, genero: $('#cGen', box).value } }); toast(`Videira ${r.placa} do embaixador.`); cupomNaFicha(e, box); } catch (x2) { toast(x2.message); bt.disabled = false; } };
+  const placa = async (body, msg) => { try { await api(`cupons/${e.id}/placa`, { method: 'POST', body }); toast(msg); cupomNaFicha(e, box); } catch (x2) { toast(x2.message); } };
+  $('#cPlS', box).onclick = () => placa({ placa_nome: $('#cPn', box).value, placa_frase: $('#cFr', box).value }, 'Placa salva.');
+  if ($('#cPlF', box)) $('#cPlF', box).onclick = () => placa({ feita: !x.placa_feita_em }, x.placa_feita_em ? 'Arte desmarcada.' : 'Arte marcada como pronta.');
+  if ($('#cPlR', box)) $('#cPlR', box).onclick = (ev) => confirmar(ev.currentTarget, () => placa({ reabrir: true }, 'Na próxima vez que abrir o app, o embaixador confirma a placa de novo.'));
+  if ($('#cFotoX', box)) $('#cFotoX', box).onclick = (ev) => confirmar(ev.currentTarget, () => placa({ foto: '' }, 'Foto removida.'));
+  $('#cFoto', box).onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; try { placa({ foto: await fotoRedonda(f) }, 'Foto salva.'); } catch (_) { toast('Não deu para abrir essa foto.'); } };
   const salvar = async (body, msg) => { try { await api('cupons/' + e.id, { method: 'POST', body }); toast(msg); cupomNaFicha(e, box); } catch (x) { toast(x.message); } };
   $('#cSal', box).onclick = () => salvar({ codigo: $('#cCod', box).value, desc_visita: Number($('#cV', box).value), desc_adote: Number($('#cA', box).value) }, 'Cupom salvo.');
   $('#cOnOff', box).onclick = (ev) => confirmar(ev.currentTarget, () => salvar({ ativo: !c.ativo }, c.ativo ? 'Cupom desativado.' : 'Cupom reativado.'));

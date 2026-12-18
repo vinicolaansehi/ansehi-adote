@@ -13,6 +13,7 @@ export async function rotasEmbaixadores(req, env, u, url, registrar) {
   const p = url.pathname, m = req.method;
   if (p === '/api/embaixadores' && m === 'GET') {
     const { results } = await env.DB.prepare('SELECT * FROM embaixadores ORDER BY prioridade, nome').all();
+    for (const e of results) { e.tem_foto = e.foto ? 1 : 0; delete e.foto; } // a foto vai por /app-foto/<id>.jpg
     return json({ lista: results, etapas: ETAPAS_EMB, responsaveis: RESPONSAVEIS_EMB });
   }
   if (p === '/api/embaixadores' && m === 'POST') {

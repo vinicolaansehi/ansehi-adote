@@ -11,7 +11,7 @@ import { chavesVapid, avisar } from './push.js';
 import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
 import { semearMateriais } from './materiais-iniciais.js';
 import { rotasEmbaixadores } from './embaixadores.js';
-import { rotasCupons, rotasCarteira, servirAppEmbaixador } from './cupons.js';
+import { rotasCupons, rotasCarteira, servirAppEmbaixador, servirFotoEmb } from './cupons.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -41,6 +41,8 @@ export default {
       // App do embaixador (o mesmo app dos padrinhos, com a aba Carteira), montado na hora com os dados do painel.
       const app = p.match(/^\/app\/([A-Za-z0-9]{16,})(\/|\/manifest\.webmanifest)?$/);
       if (app) return await servirAppEmbaixador(req, env, url, app[1], app[2]);
+      const fo = p.match(/^\/app-foto\/(\d+)\.jpg$/);
+      if (fo) return await servirFotoEmb(env, Number(fo[1]));
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       if (req.method === 'POST' && !mesmaOrigem(req, url)) return erro('Origem inválida.', 403);
 
