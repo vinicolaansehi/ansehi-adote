@@ -105,12 +105,12 @@ function render() {
   </div>
   <div class="card"><h2>Suas vendas</h2>
     ${D.vendas.map((v) => `<div class="linha"><div><div><b>${prod[v.produto]}</b></div><div class="s">${new Date(v.em).toLocaleDateString('pt-BR')} · ${v.desconto_pct}% de desconto para o cliente</div></div>
-      <div class="v"><div>${brl(v.comissao_centavos)}</div><div class="s">${v.comissao_pct}% de ${brl(v.valor_centavos)}</div></div></div>`).join('') || '<p class="vazio">Nenhuma venda com o seu cupom ainda.</p>'}
+      <div class="v"><div>${brl(v.comissao_centavos)}</div><div class="s">${v.comissao_pct}% de ${brl(v.liquido_centavos)} líquido</div></div></div>`).join('') || '<p class="vazio">Nenhuma venda com o seu cupom ainda.</p>'}
   </div>
   <div class="card"><h2>Comissões por mês</h2>
     ${D.resumo.filter((m, i) => i === 0 || m.vendas).map((m) => `<div class="linha"><div><div ><b>${esc(nomeMes(m.mes))}</b></div><div class="s">${m.vendas} venda${m.vendas === 1 ? '' : 's'}</div></div>
       <div class="v"><div>${brl(m.comissao_centavos)}</div>${m.comissao_centavos ? (m.pago_em ? `<span class="tag ok">pago em ${new Date(m.pago_em).toLocaleDateString('pt-BR')}</span>` : '<span class="tag">a receber</span>') : ''}</div></div>`).join('')}
-    <p class="mini" style="margin:10px 0 0">O mês fecha no dia 5 e o Pix cai até o dia 10. Comissão sobre o valor pago pelo cliente.</p>
+    <p class="mini" style="margin:10px 0 0">O mês fecha no dia 5 e o Pix cai até o dia 10. Comissão sobre o valor líquido: o que o cliente pagou menos a taxa do Mercado Pago.</p>
   </div>
   <p class="mini" style="text-align:center">Este link é só seu. Dúvidas? <a href="https://wa.me/5531998322656" target="_blank" rel="noopener" style="color:var(--burg)">Fale com a ANSEHI</a></p>`;
   $('#cCop').onclick = () => copiar(D.codigo);

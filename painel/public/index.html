@@ -1159,6 +1159,10 @@ async function telaCupons(el) {
   const falta = (x) => Math.max(0, x.comissao_centavos - (x.repasse ? x.repasse.valor_centavos : 0));
   const aPagar = d.itens.reduce((s, x) => s + falta(x), 0);
   const prod = { visita: 'Visita', adote: 'Adote' };
+  const semTaxa = d.vendas.filter((v) => !v.taxa_ok).length;
+  const tx = d.taxas || { pix: null, cartao: {} };
+  const vT = (v) => (v == null ? '' : String(v).replace('.', ','));
+  const formaTxt = (v) => (v.forma === 'pix' ? 'Pix' : `cartão ${v.parcelas || 1}x`);
   el.innerHTML = segVistaEmb() + `<div class="barra" style="justify-content:space-between;align-items:center;margin-bottom:10px">
       <button class="btn sec peq" id="mAnt">‹</button><b >${esc(nomeMes(d.mes))}</b><button class="btn sec peq" id="mProx">›</button></div>
     <div class="kpis">
@@ -1166,14 +1170,22 @@ async function telaCupons(el) {
       <div class="kpi"><small>Vendido</small><b style="font-size:18px">${brl(tot('vendido_centavos'))}</b><i>valor pago pelo cliente</i></div>
       <div class="kpi"><small>Comissão do mês</small><b style="font-size:18px">${brl(tot('comissao_centavos'))}</b></div>
       <div class="kpi"><small>Falta repassar</small><b style="font-size:18px">${brl(aPagar)}</b><i>Pix até o dia 10</i></div></div>
-    <p class="mini" style="margin:0 0 10px">Fechamento no dia 5, Pix até o dia 10. Comissão calculada sobre o valor pago. Desconto da taxa do Mercado Pago: [A DEFINIR]. Cupons novos são ativados na ficha de cada embaixador, na aba Perfis.</p>
+    <p class="mini" style="margin:0 0 10px">Fechamento no dia 5, Pix até o dia 10. Comissão calculada sobre o valor líquido: valor pago menos a taxa do Mercado Pago (tabela abaixo). Cupons novos são ativados na ficha de cada embaixador, na aba Perfis.</p>
+    ${semTaxa ? `<div class="aviso">${semTaxa} venda${semTaxa > 1 ? 's' : ''} sem taxa cadastrada para a forma de pagamento: a comissão dela${semTaxa > 1 ? 's' : ''} está sobre o valor bruto. Preencha as taxas do Mercado Pago no fim da página.</div>` : ''}
     <div class="card">${d.itens.map((x) => `<div class="linha"><div><div class="t">${esc(x.emb?.nome || x.nome)}</div>
         <div class="s"><b>${esc(x.codigo)}</b> · Visita ${x.desc_visita}% de desconto e ${d.teto.visita - x.desc_visita}% de comissão · Adote ${x.desc_adote}% e ${d.teto.adote - x.desc_adote}%</div>
         <div>${x.ativo ? '' : '<span class="tag canc">desativado</span>'}${x.vendas ? `<span class="tag site">${x.vendas} venda${x.vendas > 1 ? 's' : ''} · ${brl(x.vendido_centavos)}</span>` : ''}</div></div>
         <div class="v"><div>${brl(x.comissao_centavos)}</div>${x.comissao_centavos || x.repasse ? (x.repasse ? `<div class="s">pago ${brl(x.repasse.valor_centavos)} em ${new Date(x.repasse.pago_em).toLocaleDateString('pt-BR')} · ${esc(x.repasse.por || '')}</div>${falta(x) ? `<div class="s" style="color:var(--burg)">venda nova: falta ${brl(falta(x))}</div><button class="btn peq" data-rep="${x.embaixador_id}" data-p="1">Marcar tudo pago</button> ` : ''}<button class="btn sec peq" data-rep="${x.embaixador_id}" data-p="0">Desfazer</button>` : `<button class="btn peq" data-rep="${x.embaixador_id}" data-p="1">Marcar pago</button>`) : ''}</div></div>`).join('') || '<p class="vazio">Nenhum cupom ativado ainda. Abra a ficha de quem aceitou e toque em Ativar cupom.</p>'}</div>
     ${d.vendas.length ? `<div class="tit"><h2>Vendas do mês</h2></div><div class="card">${d.vendas.map((v) => `<div class="linha"><div><div class="t">${esc(v.nome || v.codigo)}</div><div class="s">${prod[v.produto]} · ${esc(v.codigo)} · cupom ${esc(v.cupom_emb)} (${esc(v.emb || '')}) · ${quando(v.criado_em)}</div></div>
-      <div class="v"><div>${brl(v.valor_centavos)}</div><div class="s">${v.desconto_pct}% desc. · comissão ${v.comissao_pct}% = ${brl(v.comissao_centavos)}</div></div></div>`).join('')}</div>` : ''}`;
+      <div class="v"><div>${brl(v.valor_centavos)}</div><div class="s">${formaTxt(v)} · líquido ${brl(v.liquido_centavos)}${v.taxa_ok ? '' : ' (sem taxa)'}</div><div class="s">${v.desconto_pct}% desc. · comissão ${v.comissao_pct}% = ${brl(v.comissao_centavos)}</div></div></div>`).join('')}</div>` : ''}
+    <div class="tit"><h2>Taxas do Mercado Pago</h2></div>
+    <div class="card"><p class="mini" style="margin:0 0 8px">Em %, como aparecem na sua conta do Mercado Pago. Usadas só para calcular o líquido da comissão. Só sócio altera.</p>
+      <div class="g2"><div><label>Pix</label><input id="txPix" inputmode="decimal" value="${vT(tx.pix)}" placeholder="[A DEFINIR]"></div><div></div></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px">${Array.from({ length: 12 }, (_, i) => `<div><label>Cartão ${i + 1}x</label><input data-tx="${i + 1}" inputmode="decimal" value="${vT(tx.cartao?.[i + 1])}"></div>`).join('')}</div>
+      ${EU.perfil === 'socio' ? '<button class="btn peq" id="txSal" style="margin-top:10px">Salvar taxas</button>' : ''}</div>`;
   ligarVistaEmb(el);
+  const txs = $('#txSal', el);
+  if (txs) txs.onclick = async () => { const cartao = {}; el.querySelectorAll('[data-tx]').forEach((i) => (cartao[i.dataset.tx] = i.value.trim())); try { await api('cupons/taxas', { method: 'POST', body: { pix: $('#txPix', el).value.trim(), cartao } }); toast('Taxas salvas.'); telaCupons(el); } catch (e) { toast(e.message); } };
   $('#mAnt', el).onclick = () => { filtroEmb.mes = mesMais(d.mes, -1); telaCupons(el); };
   $('#mProx', el).onclick = () => { filtroEmb.mes = mesMais(d.mes, 1); telaCupons(el); };
   el.querySelectorAll('[data-rep]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api('repasses', { method: 'POST', body: { embaixador_id: Number(b.dataset.rep), mes: d.mes, pago: b.dataset.p === '1' } }); toast(b.dataset.p === '1' ? 'Repasse marcado como pago.' : 'Repasse desmarcado.'); telaCupons(el); })));

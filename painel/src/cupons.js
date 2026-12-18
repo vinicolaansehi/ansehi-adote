@@ -67,18 +67,36 @@ async function salvarCupom(env, cupom, b) {
   return { cupom: novo };
 }
 
+// Taxas do Mercado Pago (em %), cadastradas pela equipe: { pix: 0.99, cartao: { "1": 4.98, "2": ..., "12": ... } }.
+// A comissão do embaixador é calculada sobre o valor líquido (decisão do Gustavo, 18/12/2026).
+export async function lerTaxas(env) {
+  const r = await env.DB.prepare("SELECT valor FROM config WHERE chave = 'taxas_mp'").first();
+  try { return r ? JSON.parse(r.valor) : { pix: null, cartao: {} }; } catch { return { pix: null, cartao: {} }; }
+}
+export function taxaDe(taxas, forma, parcelas) {
+  if (forma === 'pix') return taxas.pix;
+  const c = taxas.cartao || {};
+  const n = Math.max(1, Number(parcelas) || 1);
+  return c[n] ?? null;
+}
+
 // Vendas pagas com cupom de embaixador (Visita + Adote) num intervalo.
 async function vendas(env, ini, fim, embId) {
   const filtro = embId ? ' AND embaixador_id = ?' : '';
   const args = embId ? [ini, fim, embId] : [ini, fim];
   const [v, a] = await Promise.all([
-    env.VISITA.prepare(`SELECT 'visita' AS produto, codigo, nome, data AS detalhe, valor_centavos, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
+    env.VISITA.prepare(`SELECT 'visita' AS produto, codigo, nome, data AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
       FROM reservas WHERE status = 'paga' AND embaixador_id IS NOT NULL AND criado_em >= ? AND criado_em < ?${filtro}`).bind(...args).all(),
-    env.ADOTE.prepare(`SELECT 'adote' AS produto, codigo, nome, plano AS detalhe, valor_centavos, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
+    env.ADOTE.prepare(`SELECT 'adote' AS produto, codigo, nome, plano AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
       FROM pedidos WHERE status = 'paga' AND embaixador_id IS NOT NULL AND criado_em >= ? AND criado_em < ?${filtro}`).bind(...args).all(),
   ]);
+  const taxas = await lerTaxas(env);
   return [...v.results, ...a.results]
-    .map((x) => ({ ...x, comissao_centavos: Math.round((x.valor_centavos * (x.comissao_pct || 0)) / 100) }))
+    .map((x) => {
+      const taxa = taxaDe(taxas, x.forma, x.parcelas);
+      const liquido = Math.round(x.valor_centavos * (1 - (taxa || 0) / 100));
+      return { ...x, taxa_pct: taxa, taxa_ok: taxa != null, liquido_centavos: liquido, comissao_centavos: Math.round((liquido * (x.comissao_pct || 0)) / 100) };
+    })
     .sort((x, y) => y.criado_em - x.criado_em);
 }
 
@@ -109,7 +127,7 @@ export async function rotasCupons(req, env, u, url, registrar) {
         comissao_centavos: vs.reduce((s, x) => s + x.comissao_centavos, 0), repasse: pagoDe[c.embaixador_id] || null,
       };
     });
-    return json({ mes, itens, vendas: lista.map((x) => ({ ...x, emb: nomes[x.embaixador_id]?.nome || null })), teto: TETO, opcoes: OPCOES });
+    return json({ mes, itens, vendas: lista.map((x) => ({ ...x, emb: nomes[x.embaixador_id]?.nome || null })), teto: TETO, opcoes: OPCOES, taxas: await lerTaxas(env) });
   }
 
   if (p === '/api/cupons' && m === 'POST') {
@@ -128,6 +146,17 @@ export async function rotasCupons(req, env, u, url, registrar) {
     return json({ ok: true, cupom: await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE embaixador_id = ?').bind(emb.id).first() });
   }
 
+  if (p === '/api/cupons/taxas' && m === 'POST') {
+    if (u.perfil !== 'socio') return erro('Só sócio muda as taxas.', 403);
+    const b = (await req.json().catch(() => null)) || {};
+    const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return n >= 0 && n < 50 ? Math.round(n * 100) / 100 : NaN; };
+    const t = { pix: num(b.pix), cartao: {} };
+    for (let i = 1; i <= 12; i++) t.cartao[i] = num(b.cartao?.[i]);
+    if (Number.isNaN(t.pix) || Object.values(t.cartao).some(Number.isNaN)) return erro('Taxa inválida. Use números como 4,98.');
+    await env.DB.prepare("INSERT OR REPLACE INTO config (chave, valor) VALUES ('taxas_mp', ?)").bind(JSON.stringify(t)).run();
+    await registrar(env, u, 'mudou as taxas do Mercado Pago', 'comissão de embaixador', t);
+    return json({ ok: true, taxas: t });
+  }
   const x = p.match(/^\/api\/cupons\/(\d+)$/);
   if (x && m === 'POST') {
     const cupom = await env.VISITA.prepare('SELECT * FROM embaixadores_cupom WHERE embaixador_id = ?').bind(Number(x[1])).first();
@@ -193,6 +222,6 @@ export async function rotasCarteira(req, env, token) {
     nome: cupom.nome, codigo: cupom.codigo, desc_visita: cupom.desc_visita, desc_adote: cupom.desc_adote,
     teto: TETO, opcoes: OPCOES, links: links(cupom.codigo), resumo,
     // Sem nome ou contato do cliente: só o que o embaixador precisa para conferir.
-    vendas: lista.slice(0, 30).map((v) => ({ produto: v.produto, em: v.criado_em, valor_centavos: v.valor_centavos, desconto_pct: v.desconto_pct, comissao_pct: v.comissao_pct, comissao_centavos: v.comissao_centavos })),
+    vendas: lista.slice(0, 30).map((v) => ({ produto: v.produto, em: v.criado_em, valor_centavos: v.valor_centavos, liquido_centavos: v.liquido_centavos, desconto_pct: v.desconto_pct, comissao_pct: v.comissao_pct, comissao_centavos: v.comissao_centavos })),
   });
 }
