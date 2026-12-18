@@ -11,7 +11,7 @@ import { chavesVapid, avisar } from './push.js';
 import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
 import { semearMateriais } from './materiais-iniciais.js';
 import { rotasEmbaixadores } from './embaixadores.js';
-import { rotasCupons, rotasCarteira } from './cupons.js';
+import { rotasCupons, rotasCarteira, servirAppEmbaixador, servirFotoEmb } from './cupons.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -34,7 +34,15 @@ export default {
       const mat = p.match(/^\/m\/([A-Za-z0-9_-]{10,})$/);
       if (mat) return await servirMaterial(env, mat[1]);
       // Carteira do embaixador: página e dados abertos pela chave secreta, sem login.
+      // A API também atende o app dos padrinhos (relatorio.ansehi.com.br), por isso vem antes da checagem de origem.
       if (/^\/carteira\/[A-Za-z0-9]{16,}$/.test(p)) return env.ASSETS.fetch(new Request(new URL('/carteira', url), req));
+      const cart = p.match(/^\/api\/carteira\/([A-Za-z0-9]{16,})$/);
+      if (cart) return comCors(req, req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await rotasCarteira(req, env, cart[1]));
+      // App do embaixador (o mesmo app dos padrinhos, com a aba Carteira), montado na hora com os dados do painel.
+      const app = p.match(/^\/app\/([A-Za-z0-9]{16,})(\/|\/manifest\.webmanifest)?$/);
+      if (app) return await servirAppEmbaixador(req, env, url, app[1], app[2]);
+      const fo = p.match(/^\/app-foto\/(\d+)\.jpg$/);
+      if (fo) return await servirFotoEmb(env, Number(fo[1]));
       if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
       if (req.method === 'POST' && !mesmaOrigem(req, url)) return erro('Origem inválida.', 403);
 
@@ -42,9 +50,6 @@ export default {
       if (p === '/api/sair' && req.method === 'POST') return await sair(req, env);
       const conv = p.match(/^\/api\/convite\/([A-Za-z0-9_-]{20,})$/);
       if (conv) return req.method === 'GET' ? await verConvite(conv[1], env) : await aceitarConvite(conv[1], req, env);
-
-      const cart = p.match(/^\/api\/carteira\/([A-Za-z0-9]{16,})$/);
-      if (cart) return await rotasCarteira(req, env, cart[1]);
 
       const u = await usuarioDe(req, env);
       if (!u) return erro('Entre de novo.', 401);
@@ -58,6 +63,18 @@ export default {
     ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env)]));
   },
 };
+
+const ORIGENS_APP = ['https://relatorio.ansehi.com.br', 'https://painel.ansehi.com.br'];
+function comCors(req, resp) {
+  const o = req.headers.get('origin');
+  if (!o || !ORIGENS_APP.includes(o)) return resp;
+  const r = new Response(resp.body, resp);
+  r.headers.set('access-control-allow-origin', o);
+  r.headers.set('access-control-allow-methods', 'GET, POST, OPTIONS');
+  r.headers.set('access-control-allow-headers', 'content-type');
+  r.headers.set('vary', 'origin');
+  return r;
+}
 
 function mesmaOrigem(req, url) {
   const o = req.headers.get('origin');
