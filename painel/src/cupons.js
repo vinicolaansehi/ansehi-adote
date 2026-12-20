@@ -3,7 +3,9 @@
 // Equipe: /api/cupons (GET resumo do mês, POST ativar), /api/cupons/<id> (POST editar), /api/repasses (POST marcar pago).
 // Embaixador (sem login, pela chave secreta da carteira): /carteira/<chave> (página) e /api/carteira/<chave> (GET/POST).
 
-import { PODE, limitesMes, hojeISO, lerChave, idPlaca, chaveDe, BANCADAS, qtd } from './regras.js';
+import { PODE, limitesMes, hojeISO, lerChave, idPlaca, chaveDe, BANCADAS, qtd, cpfValido } from './regras.js';
+
+const soDig = (x) => String(x || '').replace(/\D/g, '');
 
 export const TETO = { visita: 25, adote: 15 };
 export const OPCOES = { visita: [10, 15, 20], adote: [5, 10] }; // desconto do seguidor; comissão = teto - desconto
@@ -85,17 +87,20 @@ async function vendas(env, ini, fim, embId) {
   const filtro = embId ? ' AND embaixador_id = ?' : '';
   const args = embId ? [ini, fim, embId] : [ini, fim];
   const [v, a] = await Promise.all([
-    env.VISITA.prepare(`SELECT 'visita' AS produto, codigo, nome, data AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
+    env.VISITA.prepare(`SELECT 'visita' AS produto, codigo, nome, data AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em, cpf
       FROM reservas WHERE status = 'paga' AND embaixador_id IS NOT NULL AND criado_em >= ? AND criado_em < ?${filtro}`).bind(...args).all(),
-    env.ADOTE.prepare(`SELECT 'adote' AS produto, codigo, nome, plano AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em
+    env.ADOTE.prepare(`SELECT 'adote' AS produto, codigo, nome, plano AS detalhe, valor_centavos, forma, parcelas, cupom_emb, embaixador_id, desconto_pct, comissao_pct, criado_em, cpf
       FROM pedidos WHERE status = 'paga' AND embaixador_id IS NOT NULL AND criado_em >= ? AND criado_em < ?${filtro}`).bind(...args).all(),
   ]);
   const taxas = await lerTaxas(env);
+  // Compra feita com o CPF do próprio embaixador não gera comissão (o desconto do cupom continua valendo).
+  const cpfEmb = Object.fromEntries((await env.DB.prepare('SELECT id, cpf FROM embaixadores WHERE cpf IS NOT NULL').all()).results.map((e) => [e.id, e.cpf]));
   return [...v.results, ...a.results]
-    .map((x) => {
+    .map(({ cpf, ...x }) => {
       const taxa = taxaDe(taxas, x.forma, x.parcelas);
       const liquido = Math.round(x.valor_centavos * (1 - (taxa || 0) / 100));
-      return { ...x, taxa_pct: taxa, taxa_ok: taxa != null, liquido_centavos: liquido, comissao_centavos: Math.round((liquido * (x.comissao_pct || 0)) / 100) };
+      const autocompra = !!(cpfEmb[x.embaixador_id] && soDig(cpf) === cpfEmb[x.embaixador_id]);
+      return { ...x, taxa_pct: taxa, taxa_ok: taxa != null, liquido_centavos: liquido, autocompra, comissao_centavos: autocompra ? 0 : Math.round((liquido * (x.comissao_pct || 0)) / 100) };
     })
     .sort((x, y) => y.criado_em - x.criado_em);
 }
@@ -117,7 +122,7 @@ export async function rotasCupons(req, env, u, url, registrar) {
       vendas(env, ini, fim),
       env.DB.prepare('SELECT * FROM repasses WHERE mes = ?').bind(mes).all(),
     ]);
-    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp, videira, placa_frase, placa_nome, placa_conf_em, placa_feita_em, genero, desde, (foto IS NOT NULL) AS tem_foto FROM embaixadores').all()).results.map((e) => [e.id, e]));
+    const nomes = Object.fromEntries((await env.DB.prepare('SELECT id, nome, instagram, whatsapp, videira, placa_frase, placa_nome, placa_conf_em, placa_feita_em, genero, desde, cpf, (foto IS NOT NULL) AS tem_foto FROM embaixadores').all()).results.map((e) => [e.id, e]));
     const pagoDe = Object.fromEntries(pagos.results.map((r) => [r.embaixador_id, r]));
     const itens = cupons.results.map((c) => {
       const vs = lista.filter((x) => x.embaixador_id === c.embaixador_id);
@@ -215,6 +220,7 @@ export async function rotasCarteira(req, env, token, sub) {
   if (req.method === 'POST') {
     const b = (await req.json().catch(() => null)) || {};
     if (b.placa) return await confirmarPlaca(env, cupom, b.placa);
+    if ('cpf' in b) return await salvarCpfEmb(env, cupom, b.cpf);
     const r = await salvarCupom(env, cupom, { ...('codigo' in b ? { codigo: b.codigo } : {}), ...('desc_visita' in b ? { desc_visita: b.desc_visita } : {}), ...('desc_adote' in b ? { desc_adote: b.desc_adote } : {}) });
     if (r.erro) return erro(r.erro);
     await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)')
@@ -233,14 +239,15 @@ export async function rotasCarteira(req, env, token, sub) {
     const vs = lista.filter((v) => mesDe(v.criado_em) === m);
     return { mes: m, vendas: vs.length, comissao_centavos: vs.reduce((s, v) => s + v.comissao_centavos, 0), pago_em: pagos[m] || null };
   });
-  const emb = await env.DB.prepare('SELECT nome, videira, placa_nome, placa_frase, placa_conf_em, desde FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
+  const emb = await env.DB.prepare('SELECT nome, videira, placa_nome, placa_frase, placa_conf_em, desde, cpf FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
   return json({
     placa: emb ? { nome: emb.placa_nome || limparNome(emb.nome), frase: emb.placa_frase || '', videira: idPlaca(emb.videira || ''), desde: emb.desde, confirmada_em: emb.placa_conf_em || null } : null,
     videos: await lerVideos(env),
+    cpf_ok: !!(emb && emb.cpf), // o CPF em si nunca volta para o app
     nome: cupom.nome, codigo: cupom.codigo, desc_visita: cupom.desc_visita, desc_adote: cupom.desc_adote,
     teto: TETO, opcoes: OPCOES, links: links(cupom.codigo), resumo,
     // Sem nome ou contato do cliente: só o que o embaixador precisa para conferir.
-    vendas: lista.slice(0, 30).map((v) => ({ produto: v.produto, em: v.criado_em, valor_centavos: v.valor_centavos, liquido_centavos: v.liquido_centavos, desconto_pct: v.desconto_pct, comissao_pct: v.comissao_pct, comissao_centavos: v.comissao_centavos })),
+    vendas: lista.slice(0, 30).map((v) => ({ produto: v.produto, em: v.criado_em, valor_centavos: v.valor_centavos, liquido_centavos: v.liquido_centavos, desconto_pct: v.desconto_pct, comissao_pct: v.comissao_pct, comissao_centavos: v.comissao_centavos, autocompra: v.autocompra })),
   });
 }
 
@@ -319,6 +326,8 @@ async function confirmarPlaca(env, cupom, b) {
   const nome = limparNome(b.nome).slice(0, LIM_PLACA.nome), frase = String(b.frase || '').replace(/\s+/g, ' ').trim().replace(/^["“”]+|["“”]+$/g, '').slice(0, LIM_PLACA.frase);
   if (nome.length < 2) return erro('Escreva o nome que vai na placa.');
   if (frase.length < 3) return erro('Escreva a frase da placa.');
+  const cpf = emb.cpf || soDig(b.cpf);
+  if (!cpfValido(cpf)) return erro('Confira o seu CPF. Ele é usado para o repasse das comissões.');
   if (b.aceite !== true) return erro('Confirme que conferiu o nome e a frase.');
   if (b.foto && !fotoValida(b.foto)) return erro('Não deu para usar essa foto. Tente outra.');
   const agora = Date.now();
@@ -329,11 +338,23 @@ async function confirmarPlaca(env, cupom, b) {
     if (!(await reservarVideiraEmb(env, emb, b.videira, true, agora))) return erro('Essa videira acabou de ser escolhida por outra pessoa. Escolha outra.', 409);
     videira = b.videira; desde = hojeISO();
   }
-  await env.DB.prepare(`UPDATE embaixadores SET placa_nome = ?, placa_frase = ?, placa_conf_em = ?, foto = COALESCE(?, foto), videira = ?, desde = ?, atualizado_em = ? WHERE id = ?`)
-    .bind(nome, frase, agora, b.foto || null, videira, desde, agora, emb.id).run();
+  await env.DB.prepare(`UPDATE embaixadores SET placa_nome = ?, placa_frase = ?, placa_conf_em = ?, foto = COALESCE(?, foto), videira = ?, desde = ?, cpf = ?, atualizado_em = ? WHERE id = ?`)
+    .bind(nome, frase, agora, b.foto || null, videira, desde, cpf, agora, emb.id).run();
   await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)')
     .bind(agora, emb.nome, 'embaixador confirmou a placa', emb.nome, JSON.stringify({ nome, frase, foto: !!b.foto })).run();
   return json({ ok: true, placa: { nome, frase, confirmada_em: agora, videira: idPlaca(videira) } });
+}
+
+// Embaixador que confirmou a placa antes do CPF existir informa só o CPF (uma vez; depois só a equipe muda).
+async function salvarCpfEmb(env, cupom, valor) {
+  const emb = await env.DB.prepare('SELECT id, nome, cpf FROM embaixadores WHERE id = ?').bind(cupom.embaixador_id).first();
+  if (!emb) return erro('Perfil não encontrado.', 404);
+  if (emb.cpf) return json({ ok: true });
+  const cpf = soDig(valor);
+  if (!cpfValido(cpf)) return erro('CPF inválido. Confira os números.');
+  await env.DB.prepare('UPDATE embaixadores SET cpf = ?, atualizado_em = ? WHERE id = ?').bind(cpf, Date.now(), emb.id).run();
+  await env.DB.prepare('INSERT INTO historico (em, usuario, acao, alvo, detalhe) VALUES (?,?,?,?,?)').bind(Date.now(), emb.nome, 'embaixador informou o CPF', emb.nome, '{}').run();
+  return json({ ok: true });
 }
 
 // Equipe: corrigir a placa, trocar a foto, marcar a placa como feita (arte pronta / enviada à gráfica) ou liberar nova confirmação.
@@ -344,11 +365,12 @@ async function salvarPlacaEquipe(env, u, id, b, registrar) {
   if ('placa_nome' in b) { sets.push('placa_nome = ?'); vals.push(limparNome(b.placa_nome).slice(0, LIM_PLACA.nome) || null); }
   if ('placa_frase' in b) { sets.push('placa_frase = ?'); vals.push(String(b.placa_frase || '').trim().slice(0, LIM_PLACA.frase) || null); }
   if ('foto' in b) { if (b.foto && !fotoValida(b.foto)) return erro('Foto inválida.'); sets.push('foto = ?'); vals.push(b.foto || null); }
+  if ('cpf' in b) { const c = soDig(b.cpf); if (c && !cpfValido(c)) return erro('CPF inválido.'); sets.push('cpf = ?'); vals.push(c || null); }
   if ('feita' in b) { sets.push('placa_feita_em = ?'); vals.push(b.feita ? Date.now() : null); }
   if (b.reabrir) { sets.push('placa_conf_em = NULL', 'placa_feita_em = NULL'); }
   if (!sets.length) return erro('Nada para salvar.');
   await env.DB.prepare(`UPDATE embaixadores SET ${sets.join(', ')}, atualizado_em = ? WHERE id = ?`).bind(...vals, Date.now(), id).run();
-  await registrar(env, u, 'editou a placa do embaixador', emb.nome, { ...b, foto: 'foto' in b ? (b.foto ? 'nova' : 'removida') : undefined });
+  await registrar(env, u, 'editou a placa do embaixador', emb.nome, { ...b, cpf: 'cpf' in b ? (b.cpf ? 'alterado' : 'removido') : undefined, foto: 'foto' in b ? (b.foto ? 'nova' : 'removida') : undefined });
   return json({ ok: true });
 }
 
@@ -380,7 +402,7 @@ export async function servirAppEmbaixador(req, env, url, token, sufixo) {
   const nome = limparNome(emb.nome), fu = (e) => (e.tem_foto || e.foto ? `/app-foto/${e.id}.jpg?v=${e.atualizado_em || 0}` : null);
   const row = { t: emb.genero === 'f' ? 'Madrinha' : 'Padrinho', id: 'emb-' + emb.id, nome: emb.placa_nome || nome, ola: nome.split(/\s+/)[0], b: v.bancada, f: v.fileira, p: v.numero, d: `${d}/${mm}/${y}`,
     q: emb.placa_frase || 'Uma videira para contar a história da ANSEHI desde o começo.', foto: null, fu: fu(emb), plano: null, em: [], cb: null, emb: 1, ct: token,
-    onb: emb.placa_conf_em && emb.videira ? 0 : 1, vsel: emb.videira ? 0 : 1, pn: emb.placa_nome || nome, qf: emb.placa_frase || '', ig: emb.instagram || '' };
+    onb: emb.placa_conf_em && emb.videira ? 0 : 1, vsel: emb.videira ? 0 : 1, pn: emb.placa_nome || nome, qf: emb.placa_frase || '', cpfok: emb.cpf ? 1 : 0, ig: emb.instagram || '' };
   // Lista "Embaixadores ANSEHI": quem já tem cupom ativo e videira.
   const ativos = new Set((await env.VISITA.prepare('SELECT embaixador_id FROM embaixadores_cupom WHERE ativo = 1').all()).results.map((r) => r.embaixador_id));
   const lista = (await env.DB.prepare("SELECT id, nome, instagram, placa_frase, placa_nome, atualizado_em, (foto IS NOT NULL) AS tem_foto FROM embaixadores WHERE videira IS NOT NULL AND coalesce(tipo, '') <> 'teste' ORDER BY nome").all()).results
