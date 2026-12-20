@@ -361,6 +361,7 @@ button.cta{width:100%;border:0;font-family:inherit;cursor:pointer}
 .onb .nt{font-size:12.5px;opacity:.65;margin:6px 2px 0}
 .onb .er{color:#ffb4a8;font-size:13.5px;min-height:1.2em;margin-top:8px}
 .onb .st2 .cta{margin-top:12px}
+.onb .st2>.cta{animation-delay:.3s}
 .onb .cta:disabled{opacity:.45}
 .onb .fade{animation:fadein .4s ease-out}
 /* escolha da videira (abertura do embaixador) */
@@ -612,6 +613,7 @@ function load(){
  bars.innerHTML=S.map(()=> '<i><b></b></i>').join('');
  setupPoda();setupInst();setupShare(m);go(0,true);
  if(m.emb&&m.ct&&m.onb&&(m.vsel||!lsg('ansehi_onb_'+m.ct))){onbStart();return}
+ if(m.emb&&m.ct&&!m.cpfok&&!lsg('ansehi_cpf_'+m.ct))cpfCheck();
  if(seen(m))openPanel();
 }
 function count(el){
@@ -809,7 +811,7 @@ async function loadWallet(){
   <p class="wlb">Adote uma Videira · total ${D.teto.adote}%</p>${op('adote',D.desc_adote)}</div>
  <div class="card2"><h2>Nome do cupom</h2><p class="sub">De 4 a 20 letras ou números. O nome antigo continua valendo para quem já tem.</p>
   <div class="wnm"><input id="wnm" maxlength="20" value="${esc(D.codigo)}" autocapitalize="characters"><button type="button" id="wsv">Salvar</button></div><p class="wer" id="wer"></p></div>
- <div class="card2"><h2>Suas vendas</h2>${D.vendas.map(v=>`<div class="wv"><div><b>${P[v.produto]}</b><span>${new Date(v.em).toLocaleDateString('pt-BR')} · ${v.desconto_pct}% de desconto para o cliente</span></div><div class="wr"><b>${cbr(v.comissao_centavos)}</b><span>${v.comissao_pct}% de ${cbr(v.liquido_centavos)} líquido</span></div></div>`).join('')||'<p class="sub" style="margin:0">Nenhuma venda com o seu cupom ainda.</p>'}</div>
+ <div class="card2"><h2>Suas vendas</h2>${D.vendas.map(v=>`<div class="wv"><div><b>${P[v.produto]}</b><span>${new Date(v.em).toLocaleDateString('pt-BR')} · ${v.desconto_pct}% de desconto para o cliente</span></div><div class="wr"><b>${cbr(v.comissao_centavos)}</b><span>${v.autocompra?'compra com o seu CPF, sem comissão':v.comissao_pct+'% de '+cbr(v.liquido_centavos)+' líquido'}</span></div></div>`).join('')||'<p class="sub" style="margin:0">Nenhuma venda com o seu cupom ainda.</p>'}</div>
  <div class="card2"><h2>Comissões por mês</h2>${D.resumo.filter((x,i)=>i===0||x.vendas).map(x=>`<div class="wv"><div><b>${nomeMes(x.mes)}</b><span>${x.vendas} venda${x.vendas===1?'':'s'}</span></div><div class="wr"><b>${cbr(x.comissao_centavos)}</b>${x.comissao_centavos?`<span class="wtg${x.pago_em?' ok':''}">${x.pago_em?'pago em '+new Date(x.pago_em).toLocaleDateString('pt-BR'):'a receber'}</span>`:''}</div></div>`).join('')}
   <p class="rules">O mês fecha no dia 5 e o Pix cai até o dia 10. Comissão sobre o valor líquido: o que o cliente pagou menos a taxa do Mercado Pago.</p></div>`;
  const cp=async t=>{try{await navigator.clipboard.writeText(t);toastW('Copiado')}catch(_){prompt('Copie:',t)}};
@@ -918,6 +920,7 @@ function onbPlaca(){
   <label class="fld" for="onn">Nome na placa <small id="onnc"></small></label><input type="text" id="onn" maxlength="40" value="${esc(m.pn||m.nome)}" autocomplete="off">
   <label class="fld" for="onf">Frase da placa <small id="onfc"></small></label><textarea id="onf" rows="3" maxlength="90" placeholder="Uma frase que tenha a sua cara">${esc(m.qf||'')}</textarea>
   ${m.fu?'':`<label class="fld">Foto do seu perfil no app <small>opcional</small></label><label class="fbtn" for="onfoto"><i id="onfi">${esc((m.ola||'A')[0])}</i><span id="onft">Escolher uma foto</span></label><input type="file" id="onfoto" accept="image/*" hidden>`}
+  ${m.cpfok?'':`<label class="fld" for="oncpf">Seu CPF <small>para o Pix das comissões</small></label><input type="text" id="oncpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"><p class="nt" style="margin-top:6px">Fica só com a equipe ANSEHI. Não aparece no app nem para outros embaixadores.</p>`}
   <label class="ok"><input type="checkbox" id="onok"><span>Conferi o nome e a frase, inclusive a grafia e os acentos. Estou de acordo que a placa seja produzida exatamente como escrevi.</span></label>
   <p class="nt">Depois de confirmar, só a equipe ANSEHI consegue fazer alterações.</p>
   <p class="er" id="oner"></p>
@@ -928,15 +931,36 @@ function onbPlaca(){
  const upd=()=>{document.getElementById('pqn').textContent=n.value.trim()||' ';const q=f.value.trim().replace(/^["“”]+|["“”]+$/g,'');document.getElementById('pqf').textContent=q?'“'+q+'”':'';
   document.getElementById('onnc').textContent=n.value.length+'/40';document.getElementById('onfc').textContent=f.value.length+'/90';bt.disabled=!ok.checked};
  n.oninput=f.oninput=()=>{if(ok.checked){ok.checked=false}upd()};ok.onchange=upd;upd();
+ const cfi=document.getElementById('oncpf');if(cfi)cfi.oninput=()=>{cfi.value=cpfMask(cfi.value)};
  const fi=document.getElementById('onfoto');
  if(fi)fi.onchange=e=>{const x=e.target.files[0];if(!x)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),Z=360;c.width=c.height=Z;const g=c.getContext('2d'),r=Math.max(Z/im.width,Z/im.height);g.drawImage(im,(Z-im.width*r)/2,(Z-im.height*r)/2,im.width*r,im.height*r);onbFoto=c.toDataURL('image/jpeg',.82);document.getElementById('onfi').style.backgroundImage=`url('${onbFoto}')`;document.getElementById('onfi').textContent='';document.getElementById('onft').textContent='Foto escolhida ✓'};im.src=URL.createObjectURL(x)};
  bt.onclick=async()=>{
-  const er=document.getElementById('oner');er.textContent='';bt.disabled=true;bt.textContent='Confirmando…';
-  try{const r=await walApi({placa:{nome:n.value,frase:f.value,aceite:ok.checked,foto:onbFoto||undefined,videira:m.vch||undefined}});
-   lss('ansehi_onb_'+m.ct,'1');m.onb=0;m.vsel=0;m.nome=r.placa.nome;m.pn=r.placa.nome;m.q=r.placa.frase;m.qf=r.placa.frase;if(onbFoto){m.fu=onbFoto;m.fotoSrc=onbFoto}
+  const er=document.getElementById('oner'),cf=document.getElementById('oncpf');er.textContent='';
+  if(cf&&!cpfOk(cf.value)){er.textContent='Confira o seu CPF. Ele é usado para o repasse das comissões.';cf.focus();return}
+  bt.disabled=true;bt.textContent='Confirmando…';
+  try{const r=await walApi({placa:{nome:n.value,frase:f.value,aceite:ok.checked,foto:onbFoto||undefined,videira:m.vch||undefined,cpf:cf?cf.value:undefined}});
+   lss('ansehi_onb_'+m.ct,'1');lss('ansehi_cpf_'+m.ct,'1');m.cpfok=1;m.onb=0;m.vsel=0;m.nome=r.placa.nome;m.pn=r.placa.nome;m.q=r.placa.frase;m.qf=r.placa.frase;if(onbFoto){m.fu=onbFoto;m.fotoSrc=onbFoto}
    onbFim();
   }catch(x){if(m.vch&&/acabou de ser escolhida/.test(x.message)){m.vch=null;onbVideira(x.message);return}if(/já foi confirmada/.test(x.message)){lss('ansehi_onb_'+m.ct,'1');m.onb=0;onbFim();return}er.textContent=x.message;bt.disabled=false;bt.textContent='Confirmar a minha placa'}
  };
+}
+/* CPF do embaixador: validação, máscara e pedido para quem confirmou a placa antes do CPF existir */
+function cpfOk(v){const d=String(v).replace(/\D/g,'');if(d.length!==11||/^(\d)\1+$/.test(d))return false;for(const t of[9,10]){let s=0;for(let k=0;k<t;k++)s+=+d[k]*(t+1-k);if(((s*10)%11)%10!==+d[t])return false}return true}
+function cpfMask(v){const d=String(v).replace(/\D/g,'').slice(0,11);return d.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/,'$1.$2.$3-$4')}
+async function cpfCheck(){
+ const m=CUR;let d;try{d=await walApi()}catch(_){return}
+ if(d.cpf_ok){lss('ansehi_cpf_'+m.ct,'1');m.cpfok=1;return}
+ setPause(true);onb.classList.add('open');onb.setAttribute('aria-hidden','false');onb.classList.remove('go');
+ onb.innerHTML=`<div class="st st2 fade"><p class="kick">Um detalhe rápido</p><h2>O seu CPF</h2>
+  <p class="sub">A gente usa o CPF para o Pix das suas comissões. Ele fica só com a equipe ANSEHI e não aparece no app nem para outros embaixadores.</p>
+  <label class="fld" for="oncpf">CPF</label><input type="text" id="oncpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off">
+  <p class="er" id="oner"></p><button type="button" class="cta" id="onsv">Salvar</button></div>`;
+ const cf=document.getElementById('oncpf'),bt=document.getElementById('onsv'),er=document.getElementById('oner');
+ cf.oninput=()=>{cf.value=cpfMask(cf.value)};
+ bt.onclick=async()=>{er.textContent='';if(!cpfOk(cf.value)){er.textContent='CPF inválido. Confira os números.';cf.focus();return}
+  bt.disabled=true;bt.textContent='Salvando…';
+  try{await walApi({cpf:cf.value});lss('ansehi_cpf_'+m.ct,'1');m.cpfok=1;onb.classList.remove('open');onb.setAttribute('aria-hidden','true');onb.innerHTML='';setPause(false);toastW('CPF salvo. Obrigado!')}
+  catch(x){er.textContent=x.message;bt.disabled=false;bt.textContent='Salvar'}};
 }
 function onbFim(){
  onb.innerHTML=`<div class="st fade"><div class="oav" style="width:120px;height:120px"><div class="ph" style="inset:0;font-size:52px;${CUR.fu?`background-image:url('${CUR.fu}')`:''}">${CUR.fu?'':'🍇'}</div></div><h2 style="font-size:32px">Placa confirmada</h2><p class="lead" style="animation-delay:.2s">A equipe ANSEHI prepara a sua placa e avisa quando ela estiver na sua videira.</p><button type="button" class="cta" id="onb3" style="animation-delay:.5s">Entrar no app</button></div>`;

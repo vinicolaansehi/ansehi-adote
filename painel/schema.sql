@@ -166,7 +166,7 @@ CREATE TABLE IF NOT EXISTS embaixadores (
   etapa TEXT NOT NULL DEFAULT 'abordar',
   obs TEXT,
   videira TEXT, placa_frase TEXT, genero TEXT, desde TEXT, -- videira do embaixador e dados do app (18/12/2026)
-  placa_nome TEXT, placa_conf_em INTEGER, placa_feita_em INTEGER, foto TEXT, -- placa confirmada pelo embaixador no app; foto JPEG em data URL
+  placa_nome TEXT, placa_conf_em INTEGER, placa_feita_em INTEGER, foto TEXT, cpf TEXT, -- placa confirmada pelo embaixador no app; foto JPEG em data URL
   atualizado_em INTEGER NOT NULL
 );
 -- Banco já criado: ALTER TABLE embaixadores ADD COLUMN videira TEXT; (idem placa_frase, genero, desde, placa_nome, placa_conf_em, placa_feita_em, foto)
