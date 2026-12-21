@@ -8,6 +8,7 @@ import {
   hojeISO, limitesMes, gerarCodigoVisita, gerarCodigoAdote, chaveDe, cashbackDe, canalDoSite,
 } from './regras.js';
 import { chavesVapid, avisar } from './push.js';
+import { vigiarSites, checarTodos } from './monitor.js';
 import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js';
 import { semearMateriais } from './materiais-iniciais.js';
 import { rotasEmbaixadores } from './embaixadores.js';
@@ -60,7 +61,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env), vigiarSites(env)]));
   },
 };
 
@@ -89,6 +90,7 @@ async function api(req, env, ctx, url, u) {
   if (p.startsWith('/api/prospeccao') || p.startsWith('/api/materiais')) return await rotasProspeccao(req, env, u, url, registrar);
   if (p.startsWith('/api/embaixadores')) return await rotasEmbaixadores(req, env, u, url, registrar);
   if (p.startsWith('/api/cupons') || p === '/api/repasses') return await rotasCupons(req, env, u, url, registrar);
+  if (p === '/api/vigia') return pode(u, 'equipe') ? json({ sites: await checarTodos() }) : erro('Só sócios.', 403);
   if (p === '/api/inicio') return await inicio(env, url);
 
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);
