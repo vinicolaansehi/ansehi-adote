@@ -38,13 +38,13 @@ export function dataNascimento(v) {
 export function validarCadastro(b) {
   const nome = limpar(b.nome, 120);
   if (nome.split(' ').length < 2 || nome.length < 5) return { erro: 'Escreva nome e sobrenome.' };
-  const whatsapp = digitos(b.whatsapp).replace(/^55(?=\d{10,11}$)/, '');
+  const whatsapp = digitos(b.whatsapp ?? b.whats).replace(/^55(?=\d{10,11}$)/, '');
   if (![10, 11].includes(whatsapp.length)) return { erro: 'Confira o WhatsApp com DDD.' };
   const email = limpar(b.email, 160).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { erro: 'Confira o e-mail.' };
   const cpf = digitos(b.cpf);
   if (!cpfValido(cpf)) return { erro: 'Esse CPF não confere.' };
-  const nascimento = dataNascimento(b.nascimento);
+  const nascimento = dataNascimento(b.nascimento ?? b.nasc);
   if (!nascimento) return { erro: 'Confira a data de nascimento.' };
   if (b.consentimento !== true) return { erro: 'Marque a autorização para concluir.' };
   return { nome, whatsapp, email, cpf, nascimento };
