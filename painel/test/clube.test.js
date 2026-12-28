@@ -19,3 +19,8 @@ test('data de nascimento', () => {
   assert.equal(dataNascimento('01/01/2024'), null);
   assert.equal(dataNascimento('1985-07-09'), '1985-07-09');
 });
+
+test('aceita os nomes de campo do formulário (whats, nasc)', () => {
+  const { whatsapp, nascimento, ...resto } = base;
+  assert.deepEqual(validarCadastro({ ...resto, whats: whatsapp, nasc: nascimento }), validarCadastro(base));
+});
