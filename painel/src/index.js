@@ -31,8 +31,8 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
-      // forms.ansehi.com.br: só o formulário do Clube do Café, sem nada do painel.
-      if (url.hostname === 'forms.ansehi.com.br') {
+      // cafeevinho.ansehi.com.br (e o antigo forms.ansehi.com.br): só o formulário do Clube do Café, sem nada do painel.
+      if (url.hostname === 'cafeevinho.ansehi.com.br' || url.hostname === 'forms.ansehi.com.br') {
         if (p === '/api/clube-cafe' && req.method === 'POST') return mesmaOrigem(req, url) ? await cadastrarClube(req, env) : erro('Origem inválida.', 403);
         if (p === '/' || p === '/clube' || p === '/cafe') return env.ASSETS.fetch(new Request(new URL('/clube/', url), req));
         if (p.startsWith('/clube/')) return env.ASSETS.fetch(req);

@@ -43,6 +43,6 @@ Aba **Prospecção** (todos os perfis). Código em `src/prospeccao.js`, tabelas 
 
 ## Clube do Café (Café & Vinho)
 
-Formulário público em **forms.ansehi.com.br** (arquivos em `public/clube/`): 5 telas com animação (nome, WhatsApp, e-mail, CPF, nascimento + autorização LGPD) e tela de obrigado. Grava na tabela `clube_cafe` do banco do painel (criada sozinha na primeira chamada; o mesmo CPF atualiza o cadastro).
+Formulário público em **cafeevinho.ansehi.com.br** (o antigo forms.ansehi.com.br continua funcionando) (arquivos em `public/clube/`): 5 telas com animação (nome, WhatsApp, e-mail, CPF, nascimento + autorização LGPD) e tela de obrigado. Grava na tabela `clube_cafe` do banco do painel (criada sozinha na primeira chamada; o mesmo CPF atualiza o cadastro).
 
 No painel, o menu ☰ do topo abre **Clube do Café** (Sócio e Operação): lista, busca, filtro de quem ainda não recebeu boas-vindas, "Baixar planilha" (CSV) e o botão de boas-vindas que abre o WhatsApp com a mensagem pronta (`MSG_CLUBE` em `public/index.html`) e marca quem enviou.
