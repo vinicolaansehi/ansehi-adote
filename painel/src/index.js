@@ -105,6 +105,8 @@ async function api(req, env, ctx, url, u) {
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);
   if (p === '/api/visita' && m === 'POST') return await lancarVisita(env, u, await corpo());
   let x = p.match(/^\/api\/visita\/([A-Z0-9-]+)\/(cancelar|checkin)$/);
+  const rm = p.match(/^\/api\/visita\/([A-Z0-9-]+)\/remarcar$/);
+  if (rm && m === 'POST') return await remarcarVisita(env, u, rm[1], await corpo());
   if (x && m === 'POST') return x[2] === 'cancelar' ? await cancelarVisita(env, u, x[1]) : await checkin(env, u, x[1], await corpo());
   if (p === '/api/visita/datas' && m === 'GET') return await listarDatas(env);
   if (p === '/api/visita/datas' && m === 'POST') return await salvarData(env, u, await corpo());
@@ -398,6 +400,33 @@ async function cancelarVisita(env, u, codigo) {
   if (!r.meta.changes) return erro('Reserva não encontrada ou já cancelada.', 404);
   await registrar(env, u, 'cancelou visita', codigo);
   return json({ ok: true });
+}
+
+// Remarcar: muda data e horário de uma reserva paga, conferindo vagas na turma nova (sem contar a própria reserva).
+// Não mexe em atualizado_em (senão o aviso de venda dispara de novo). Zera o lembrete e manda ao cliente a confirmação com a data nova.
+async function remarcarVisita(env, u, codigo, b) {
+  const data = limpar(b.data, 10), turma = Number(b.turma);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !(turma >= 0 && turma < TURMAS.length)) return erro('Escolha a nova data e o horário.');
+  if (data < hojeISO()) return erro('Essa data já passou.');
+  const atual = await env.VISITA.prepare('SELECT codigo, data, turma, pessoas, email, status FROM reservas WHERE codigo = ?').bind(codigo).first();
+  if (!atual || atual.status !== 'paga') return erro('Só dá para remarcar reserva paga.', 404);
+  if (atual.data === data && atual.turma === turma) return erro('A reserva já está nessa data e horário.');
+  const forcar = b.forcar === true && pode(u, 'cancelar');
+  const cap = await capacidadeDe(env, data), agora = Date.now();
+  const r = await env.VISITA.prepare(
+    `UPDATE reservas SET data = ?, turma = ?, lembrete_em = NULL WHERE codigo = ? AND status = 'paga'
+     AND (? = 1 OR (SELECT COALESCE(SUM(pessoas),0) FROM reservas WHERE data = ? AND turma = ? AND codigo != ? AND (status = 'paga' OR (status = 'pendente' AND expira_em > ?))) + ? <= ?)`)
+    .bind(data, turma, codigo, forcar ? 1 : 0, data, turma, codigo, agora, atual.pessoas, cap).run();
+  if (!r.meta.changes) return erro(pode(u, 'cancelar') ? 'Não há vagas suficientes nessa turma. Marque "remarcar mesmo sem vaga" para forçar.' : 'Não há vagas suficientes nessa turma. Fale com um sócio.', 409);
+  await registrar(env, u, 'remarcou visita', codigo, { de: `${atual.data} ${TURMAS[atual.turma]}`, para: `${data} ${TURMAS[turma]}` });
+  let email = false;
+  if (b.avisar !== false && atual.email) {
+    const resp = await fetch(`https://visita.ansehi.com.br/api/reservas/${codigo}/reenviar`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: atual.email, tipo: 'confirmacao' }),
+    }).catch(() => null);
+    email = !!resp?.ok;
+  }
+  return json({ ok: true, email, tem_email: !!atual.email });
 }
 
 async function checkin(env, u, codigo, b) {

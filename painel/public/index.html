@@ -385,6 +385,7 @@ async function telaVisita(el) {
           ${r.status === 'paga' ? botaoWa(r.whatsapp, msgConfirmar(r, d.reservas)) : ''}</div>
           <div class="v"><div>${r.valor_centavos ? brl(r.valor_centavos) : 'cortesia'}</div><div class="mini">${esc(r.forma || '')}</div>
           ${r.status === 'paga' && CFG.pode.checkin ? `<button class="btn ${r.checkin ? 'sec' : ''} peq" data-chk="${r.codigo}" data-des="${r.checkin ? 1 : ''}" style="margin-top:6px">${r.checkin ? 'Desfazer' : 'Check-in'}</button>` : ''}
+          ${r.status === 'paga' ? `<br><button class="btn sec peq" data-rem="${r.codigo}" data-d="${r.data}" data-t="${r.turma}" data-n="${esc(r.nome)}" style="margin-top:6px">Remarcar</button>` : ''}
           ${r.status !== 'cancelada' && CFG.pode.cancelar ? `<br><button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`;
   el.innerHTML = `<div class="barra" style="margin-bottom:10px"><div class="seg">${[['proximas', 'Próximas'], ['canceladas', 'Canceladas'], ['todas', 'Todas']].map(([k, n]) => `<button data-f="${k}" class="${estado.visitaFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${CFG.pode.datas ? '<a class="btn sec peq" href="#datas">Datas e vagas</a>' : ''}</div>
@@ -400,6 +401,7 @@ async function telaVisita(el) {
   buscaViva(el, () => telaVisita(el));
   ligarFiltros(el, 'visita', () => telaVisita(el));
   el.querySelectorAll('[data-chk]').forEach((b) => (b.onclick = async () => { await api(`visita/${b.dataset.chk}/checkin`, { method: 'POST', body: { desfazer: !!b.dataset.des } }); telaVisita(el); }));
+  el.querySelectorAll('[data-rem]').forEach((b) => (b.onclick = () => formRemarcar(b.dataset, () => telaVisita(el))));
   el.querySelectorAll('[data-canc]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`visita/${b.dataset.canc}/cancelar`, { method: 'POST' }); toast('Reserva cancelada. A vaga voltou para a venda.'); telaVisita(el); })));
 }
 
@@ -625,6 +627,31 @@ function formVisita() {
     b.forcar = f.get('forcar') === 'on';
     const r = await api('visita', { method: 'POST', body: b });
     toast(`Visita lançada: ${r.codigo}`); location.hash = 'visita'; rotear();
+  });
+}
+
+function formRemarcar(d, depois) {
+  folha('Remarcar visita', `
+    <p class="mini">${esc(d.n)} · hoje em ${dataBR(d.d)} às ${CFG.turmas[d.t]}. O cliente recebe por e-mail a confirmação com a data nova.</p>
+    <div class="g2"><div><label>Nova data</label><input name="data" type="date" min="${hoje()}" value="${d.d}" required></div><div><label>Turma</label><select name="turma">${CFG.turmas.map((t, i) => `<option value="${i}" ${String(i) === d.t ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <p class="mini" id="ocupRem"></p>
+    <label class="chk"><input type="checkbox" name="avisar" checked> Avisar o cliente por e-mail</label>
+    ${CFG.pode.cancelar ? '<label class="chk"><input type="checkbox" name="forcar"> Remarcar mesmo sem vaga na turma</label>' : ''}
+    <div class="erroF"></div><button class="btn" style="width:100%;margin-top:16px">Remarcar</button>`, (cx) => {
+    const inp = cx.querySelector('[name=data]'), out = $('#ocupRem', cx);
+    const ver = async () => {
+      if (!inp.value) return;
+      try {
+        const r = await api(`visita?de=${inp.value}`);
+        const occ = CFG.turmas.map((_, i) => r.reservas.filter((x) => x.data === inp.value && x.turma === i && x.status !== 'cancelada' && x.codigo !== d.rem).reduce((a, x) => a + x.pessoas, 0));
+        out.textContent = `Já reservadas em ${dataBR(inp.value)}: ` + CFG.turmas.map((t, i) => `${t} ${occ[i]}`).join(' · ') + ' pessoa(s).';
+      } catch { out.textContent = ''; }
+    };
+    inp.onchange = ver; ver();
+  }, async (f) => {
+    const r = await api(`visita/${d.rem}/remarcar`, { method: 'POST', body: { data: f.get('data'), turma: f.get('turma'), avisar: f.get('avisar') === 'on', forcar: f.get('forcar') === 'on' } });
+    toast(`Remarcada para ${dataBR(f.get('data'))} às ${CFG.turmas[f.get('turma')]}.` + (f.get('avisar') !== 'on' ? '' : r.email ? ' E-mail enviado.' : r.tem_email ? ' O e-mail não saiu: avise pelo WhatsApp.' : ' Reserva sem e-mail: avise pelo WhatsApp.'));
+    depois();
   });
 }
 
