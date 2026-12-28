@@ -40,3 +40,9 @@ Aba **Prospecção** (todos os perfis). Código em `src/prospeccao.js`, tabelas 
 - Às 8h (Brasília) o cron avisa no celular cada pessoa dos seus retornos do dia. Todos os perfis podem ativar os avisos; aviso de venda continua só para Sócio e Operação.
 - **Importar planilha** (Sócio e Operação): Excel ou CSV, colunas reconhecidas pelo nome e conferidas antes; o resto vai para "Da planilha" na ficha. Não duplica empresa (nome + 8 últimos dígitos do telefone).
 - **Material**: arquivos de até 25 MB guardados no próprio D1 (em partes de 1 MB, porque o R2 não está ativo na conta) ou links. Cada material tem um endereço público `/m/<token>` para mandar como link.
+
+## Clube do Café (Café & Vinho)
+
+Formulário público em **forms.ansehi.com.br** (arquivos em `public/clube/`): 5 telas com animação (nome, WhatsApp, e-mail, CPF, nascimento + autorização LGPD) e tela de obrigado. Grava na tabela `clube_cafe` do banco do painel (criada sozinha na primeira chamada; o mesmo CPF atualiza o cadastro).
+
+No painel, o menu ☰ do topo abre **Clube do Café** (Sócio e Operação): lista, busca, filtro de quem ainda não recebeu boas-vindas, "Baixar planilha" (CSV) e o botão de boas-vindas que abre o WhatsApp com a mensagem pronta (`MSG_CLUBE` em `public/index.html`) e marca quem enviou.

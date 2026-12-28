@@ -6,7 +6,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/exportar/*", "/m/*", "/carteira/*", "/app/*", "/app-foto/*"]
+    "run_worker_first": ["/", "/api/*", "/exportar/*", "/m/*", "/carteira/*", "/app/*", "/app-foto/*"]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "ansehi-painel", "database_id": "b6e5e86d-4313-4978-805f-ffcb4027a6fa" },
@@ -14,7 +14,8 @@
     { "binding": "ADOTE", "database_name": "ansehi-adote", "database_id": "36eba63c-2cd3-4ffb-b4ea-bd098ca54fd0" }
   ],
   "routes": [
-    { "pattern": "painel.ansehi.com.br", "custom_domain": true }
+    { "pattern": "painel.ansehi.com.br", "custom_domain": true },
+    { "pattern": "forms.ansehi.com.br", "custom_domain": true }
   ],
   "triggers": { "crons": ["* * * * *"] },
   "vars": {

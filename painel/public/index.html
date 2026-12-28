@@ -25,6 +25,15 @@ header{position:sticky;top:0;z-index:5;background:var(--bean);color:var(--paper)
 header img{height:30px}
 header h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .quem{font-size:12px;opacity:.8;text-align:right}
+.menuTopo{background:none;border:0;color:var(--paper);font-size:24px;line-height:1;width:44px;height:44px;border-radius:12px;margin-right:-8px;cursor:pointer}
+.menuTopo:active{background:rgba(255,255,255,.12)}
+.suspenso{position:fixed;top:calc(58px + env(safe-area-inset-top));right:10px;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.25);min-width:230px;padding:6px;display:none}
+.suspenso.on{display:block}
+.suspenso a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+.suspenso a:hover,.suspenso a.on{background:#f3ead9}
+.suspenso a small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.clube .wa{background:#1f8f4e;color:#fff}
+
 main{max-width:980px;margin:0 auto;padding:16px 14px calc(96px + env(safe-area-inset-bottom))}
 nav.abas{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bean2);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 nav.abas a{flex:1;min-width:0;text-align:center;color:var(--tan);text-decoration:none;font-size:10.5px;padding:4px 0;border-radius:10px}
@@ -258,10 +267,16 @@ async function telaConvite(token) {
 
 const ABAS = [['inicio', '◎', 'Início'], ['visita', '◷', 'Visita'], ['adote', '❦', 'Adote'], ['prospeccao', '☏', 'Prospecção'], ['influencia', '✦', 'Influência'], ['padrinhos', '♥', 'Padrinhos'], ['mais', '≡', 'Mais']];
 function casca() {
-  $('#app').innerHTML = `<header><img src="/img/logo.png" alt="ANSEHI"><h1 id="titulo">Painel</h1><div class="quem">${esc(EU.nome)}<br>${esc(CFG.perfis[EU.perfil])}</div></header>
+  $('#app').innerHTML = `<header><img src="/img/logo.png" alt="ANSEHI"><h1 id="titulo">Painel</h1><div class="quem">${esc(EU.nome)}<br>${esc(CFG.perfis[EU.perfil])}</div><button class="menuTopo" id="menuTopo" aria-label="Menu" aria-expanded="false">☰</button></header>
+    <div class="suspenso" id="suspenso">${CFG.pode.clube ? '<a href="#clube">☕ <span>Clube do Café<small>Cadastros do cartão da Café &amp; Vinho</small></span></a>' : ''}<a href="#mais">≡ <span>Mais<small>Equipe, planilha, histórico</small></span></a></div>
     <nav class="abas">${ABAS.filter(([id]) => id !== 'influencia' || CFG.pode.embaixadores).map(([id, ic, nome]) => `<a href="#${id}" data-aba="${id}"><b>${ic}</b>${nome}</a>`).join('')}</nav>
     <main id="conteudo"></main><button class="fab" id="fab">+ Lançar venda</button>`;
   $('#fab').onclick = escolherLancamento;
+  const mt = $('#menuTopo'), su = $('#suspenso');
+  const fechar = () => { su.classList.remove('on'); mt.setAttribute('aria-expanded', 'false'); };
+  mt.onclick = (e) => { e.stopPropagation(); const ab = !su.classList.contains('on'); su.classList.toggle('on', ab); mt.setAttribute('aria-expanded', String(ab)); };
+  su.onclick = fechar;
+  document.addEventListener('click', (e) => { if (!su.contains(e.target) && e.target !== mt) fechar(); });
 }
 
 async function rotear() {
@@ -269,7 +284,7 @@ async function rotear() {
   const h = location.hash.slice(1) || 'inicio';
   const [aba, arg] = h.split('/');
   rotaAtual = h;
-  const fab = $('#fab'); if (fab) fab.style.display = ['prospeccao', 'contato', 'influencia'].includes(aba) ? 'none' : '';
+  const fab = $('#fab'); if (fab) fab.style.display = ['prospeccao', 'contato', 'influencia', 'clube'].includes(aba) ? 'none' : '';
   document.querySelectorAll('nav.abas a').forEach((a) => a.classList.toggle('on', a.dataset.aba === (aba === 'padrinho' ? 'padrinhos' : aba === 'contato' ? 'prospeccao' : ['equipe', 'datas', 'historico', 'exportar'].includes(aba) ? 'mais' : aba)));
   const el = $('#conteudo');
   el.innerHTML = '<p class="vazio">Carregando…</p>';
@@ -284,6 +299,7 @@ async function rotear() {
     else if (aba === 'contato') await telaContato(el, Number(arg));
     else if (aba === 'influencia') await telaInfluencia(el);
     else if (aba === 'mais') telaMais(el);
+    else if (aba === 'clube') await telaClube(el);
     else if (aba === 'equipe') await telaEquipe(el);
     else if (aba === 'historico') await telaHistorico(el);
     else if (aba === 'exportar') await telaExportar(el);
@@ -1065,6 +1081,55 @@ async function cardAvisos(alvo, compacto) {
       cardAvisos(alvo, compacto);
     } catch (e) { toast(e.message); b.disabled = false; }
   }));
+}
+
+// ---------- Clube do Café (menu ☰ do topo) ----------
+// Cadastros que chegam pelo formulário forms.ansehi.com.br. O botão abre o WhatsApp com a mensagem de boas-vindas pronta.
+
+const MSG_CLUBE = (nome) => `Olá, ${nome}! ☕
+
+Que alegria ter você no Clube do Café da Café & Vinho!
+
+A partir de agora você faz parte de um projeto que aproxima as pessoas do café especial de verdade: grãos escolhidos com cuidado, preparados com carinho e servidos para quem sabe que um bom café muda o dia.
+
+Seu cartão do clube já está garantido. Vai ser um prazer receber você aqui todos os dias, na Av. Cristóvão Colombo, 472, na Savassi.
+
+Te esperamos para o primeiro café! 🤎`;
+let filtroClube = { busca: '', so: 'todos' };
+async function telaClube(el) {
+  titulo('Clube do Café');
+  const d = await api('clube-cafe');
+  const fmtData = (iso) => iso.split('-').reverse().join('/');
+  const quando = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const aniv = (iso) => { const h = new Date(); return iso.slice(5) === `${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`; };
+  const desenhar = () => {
+    const b = filtroClube.busca.trim().toLowerCase(), bd = b.replace(/\D/g, '');
+    const l = d.cadastros.filter((c) => (filtroClube.so === 'todos' || (filtroClube.so === 'pendentes' ? !c.boas_vindas_em : !!c.boas_vindas_em))
+      && (!b || c.nome.toLowerCase().includes(b) || c.email.includes(b) || (bd && (c.whatsapp.includes(bd) || c.cpf.includes(bd)))));
+    const pend = d.cadastros.filter((c) => !c.boas_vindas_em).length;
+    el.innerHTML = `<div class="card clube"><div class="linha" style="border:0;padding-top:0"><div><div class="t">${d.cadastros.length} ${d.cadastros.length === 1 ? 'cadastro' : 'cadastros'}</div><div class="s">${pend} sem boas-vindas</div></div>
+        <div class="v"><a class="btn sec peq" style="text-decoration:none" href="/api/clube-cafe.csv">Baixar planilha</a></div></div>
+        <input id="cbBusca" placeholder="Buscar por nome, WhatsApp, e-mail ou CPF" value="${esc(filtroClube.busca)}" style="margin-top:6px">
+        <div style="margin-top:8px">${[['todos', 'Todos'], ['pendentes', 'Sem boas-vindas'], ['enviados', 'Boas-vindas enviada']].map(([k, n]) => `<button class="btn ${filtroClube.so === k ? '' : 'sec'} peq" data-so="${k}" style="margin:0 4px 4px 0">${n}</button>`).join('')}</div>
+        <p class="mini" style="margin-top:6px">Formulário: <a href="https://forms.ansehi.com.br" target="_blank" rel="noopener">forms.ansehi.com.br</a></p></div>
+      <div class="card clube">${l.length ? l.map((c) => {
+        const nome1 = c.nome.split(' ')[0];
+        return `<div class="linha"><div><div class="t">${esc(c.nome)} ${aniv(c.nascimento) ? '<span class="tag hoje">🎂 aniversário hoje</span>' : ''}</div>
+          <div class="s">${fone(c.whatsapp)} · ${esc(c.email)}</div>
+          <div class="s">CPF ${esc(c.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'))} · nasc. ${fmtData(c.nascimento)}</div>
+          <div class="s">Cadastro em ${quando(c.criado_em)}</div>
+          ${c.boas_vindas_em ? `<span class="tag ok">Boas-vindas em ${quando(c.boas_vindas_em)}${c.boas_vindas_por ? ' por ' + esc(c.boas_vindas_por.split(' ')[0]) : ''}</span>` : '<span class="tag pend">Falta mandar as boas-vindas</span>'}</div>
+          <div class="v"><a class="btn peq wa" style="text-decoration:none;display:inline-block" data-bv="${c.id}" href="https://wa.me/${waNum(c.whatsapp)}?text=${encodeURIComponent(MSG_CLUBE(nome1))}" target="_blank" rel="noopener">${c.boas_vindas_em ? 'Reenviar' : 'Boas-vindas'}</a></div></div>`;
+      }).join('') : '<p class="vazio">Nenhum cadastro ainda.</p>'}</div>`;
+    const bu = $('#cbBusca', el);
+    bu.oninput = () => { filtroClube.busca = bu.value; const pos = bu.selectionStart; desenhar(); const n = $('#cbBusca', el); n.focus(); n.setSelectionRange(pos, pos); };
+    el.querySelectorAll('[data-so]').forEach((b) => (b.onclick = () => { filtroClube.so = b.dataset.so; desenhar(); }));
+    el.querySelectorAll('[data-bv]').forEach((a) => (a.onclick = () => {
+      const c = d.cadastros.find((x) => x.id === Number(a.dataset.bv));
+      api(`clube-cafe/${c.id}/boas-vindas`, { method: 'POST' }).then(() => { c.boas_vindas_em = Date.now(); c.boas_vindas_por = EU.nome; desenhar(); }).catch((e) => toast(e.message));
+    }));
+  };
+  desenhar();
 }
 
 // ---------- Mais: equipe, exportar, histórico ----------
