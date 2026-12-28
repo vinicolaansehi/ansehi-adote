@@ -27,6 +27,7 @@ export const PODE = {
   importar: ['socio', 'operacao'],             // importar planilha de contatos e cuidar do material de apoio
   apagarProspect: ['socio'],
   embaixadores: ['socio', 'operacao'],       // aba Influência (programa Embaixadores ANSEHI)
+  clube: ['socio', 'operacao'],              // Clube do Café da Café & Vinho (menu ☰ do topo), tem CPF
 };
 
 export const CANAIS = { whatsapp: 'WhatsApp', loja: 'Loja da vinícola', evento: 'Evento', indicacao: 'Indicação', cortesia: 'Cortesia', outro: 'Outro' };

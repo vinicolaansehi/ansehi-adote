@@ -12,6 +12,7 @@ import { rotasProspeccao, servirMaterial, avisarRetornos } from './prospeccao.js
 import { semearMateriais } from './materiais-iniciais.js';
 import { rotasEmbaixadores } from './embaixadores.js';
 import { rotasCupons, rotasCarteira, servirAppEmbaixador, servirFotoEmb } from './cupons.js';
+import { cadastrarClube, rotasClube } from './clube.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -30,6 +31,13 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
+      // forms.ansehi.com.br: só o formulário do Clube do Café, sem nada do painel.
+      if (url.hostname === 'forms.ansehi.com.br') {
+        if (p === '/api/clube-cafe' && req.method === 'POST') return mesmaOrigem(req, url) ? await cadastrarClube(req, env) : erro('Origem inválida.', 403);
+        if (p === '/' || p === '/clube' || p === '/cafe') return env.ASSETS.fetch(new Request(new URL('/clube/', url), req));
+        if (p.startsWith('/clube/')) return env.ASSETS.fetch(req);
+        return new Response('Não encontrado', { status: 404 });
+      }
       if (p.startsWith('/exportar/')) return await exportar(env, url);
       const mat = p.match(/^\/m\/([A-Za-z0-9_-]{10,})$/);
       if (mat) return await servirMaterial(env, mat[1]);
@@ -89,6 +97,7 @@ async function api(req, env, ctx, url, u) {
   if (p.startsWith('/api/prospeccao') || p.startsWith('/api/materiais')) return await rotasProspeccao(req, env, u, url, registrar);
   if (p.startsWith('/api/embaixadores')) return await rotasEmbaixadores(req, env, u, url, registrar);
   if (p.startsWith('/api/cupons') || p === '/api/repasses') return await rotasCupons(req, env, u, url, registrar);
+  if (p.startsWith('/api/clube-cafe')) return await rotasClube(req, env, u, url, pode(u, 'clube'));
   if (p === '/api/inicio') return await inicio(env, url);
 
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);
