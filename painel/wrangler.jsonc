@@ -15,7 +15,8 @@
   ],
   "routes": [
     { "pattern": "painel.ansehi.com.br", "custom_domain": true },
-    { "pattern": "forms.ansehi.com.br", "custom_domain": true }
+    { "pattern": "forms.ansehi.com.br", "custom_domain": true },
+    { "pattern": "cafeevinho.ansehi.com.br", "custom_domain": true }
   ],
   "triggers": { "crons": ["* * * * *"] },
   "vars": {

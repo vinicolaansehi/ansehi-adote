@@ -1111,7 +1111,7 @@ async function telaClube(el) {
         <div class="v"><a class="btn sec peq" style="text-decoration:none" href="/api/clube-cafe.csv">Baixar planilha</a></div></div>
         <input id="cbBusca" placeholder="Buscar por nome, WhatsApp, e-mail ou CPF" value="${esc(filtroClube.busca)}" style="margin-top:6px">
         <div style="margin-top:8px">${[['todos', 'Todos'], ['pendentes', 'Sem boas-vindas'], ['enviados', 'Boas-vindas enviada']].map(([k, n]) => `<button class="btn ${filtroClube.so === k ? '' : 'sec'} peq" data-so="${k}" style="margin:0 4px 4px 0">${n}</button>`).join('')}</div>
-        <p class="mini" style="margin-top:6px">Formulário: <a href="https://forms.ansehi.com.br" target="_blank" rel="noopener">forms.ansehi.com.br</a></p></div>
+        <p class="mini" style="margin-top:6px">Formulário: <a href="https://cafeevinho.ansehi.com.br" target="_blank" rel="noopener">cafeevinho.ansehi.com.br</a></p></div>
       <div class="card clube">${l.length ? l.map((c) => {
         const nome1 = c.nome.split(' ')[0];
         return `<div class="linha"><div><div class="t">${esc(c.nome)} ${aniv(c.nascimento) ? '<span class="tag hoje">🎂 aniversário hoje</span>' : ''}</div>
