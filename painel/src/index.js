@@ -4,7 +4,7 @@
 
 import {
   PLANOS, VISITA as VISITA_PLANO, BANCADAS, qtd, lerChave, idPlaca, videirasDoPlano, cpfValido,
-  TURMAS, CAPACIDADE, CASHBACK_PCT, PERFIS, PODE, CANAIS, EMBLEMAS_CAMPO,
+  TURMAS, CAPACIDADE, EVENTOS_VISITA, capacidadeTurma, CASHBACK_PCT, PERFIS, PODE, CANAIS, EMBLEMAS_CAMPO,
   hojeISO, limitesMes, gerarCodigoVisita, gerarCodigoAdote, chaveDe, cashbackDe, canalDoSite,
 } from './regras.js';
 import { chavesVapid, avisar } from './push.js';
@@ -329,9 +329,9 @@ async function inicio(env, url) {
 
 // ---------- Visita Fundadora ----------
 
-async function capacidadeDe(env, data) {
+async function capacidadeDe(env, data, turma) {
   const r = await env.VISITA.prepare('SELECT aberta, capacidade FROM datas WHERE data = ?').bind(data).first();
-  return r?.capacidade || CAPACIDADE;
+  return capacidadeTurma(data, turma, r?.capacidade);
 }
 
 async function listarVisitas(env, url) {
@@ -378,7 +378,7 @@ async function lancarVisita(env, u, b) {
   if (cpf && !cpfValido(cpf)) return erro('CPF inválido. Confira os números (ou deixe em branco).');
   if (forma !== 'cortesia' && !valor) return erro('Informe o valor pago.');
   const forcar = b.forcar === true && pode(u, 'cancelar');
-  const cap = await capacidadeDe(env, data);
+  const cap = await capacidadeDe(env, data, turma);
   const codigo = gerarCodigoVisita(data), agora = Date.now();
   const obs = limpar(b.obs, 300) || null;
   const r = await env.VISITA.prepare(
@@ -412,7 +412,7 @@ async function remarcarVisita(env, u, codigo, b) {
   if (!atual || atual.status !== 'paga') return erro('Só dá para remarcar reserva paga.', 404);
   if (atual.data === data && atual.turma === turma) return erro('A reserva já está nessa data e horário.');
   const forcar = b.forcar === true && pode(u, 'cancelar');
-  const cap = await capacidadeDe(env, data), agora = Date.now();
+  const cap = await capacidadeDe(env, data, turma), agora = Date.now();
   const r = await env.VISITA.prepare(
     `UPDATE reservas SET data = ?, turma = ?, lembrete_em = NULL WHERE codigo = ? AND status = 'paga'
      AND (? = 1 OR (SELECT COALESCE(SUM(pessoas),0) FROM reservas WHERE data = ? AND turma = ? AND codigo != ? AND (status = 'paga' OR (status = 'pendente' AND expira_em > ?))) + ? <= ?)`)
@@ -453,7 +453,8 @@ async function listarDatas(env) {
   Object.keys(ocup).forEach((d) => datas.add(d));
   const lista = [...datas].sort().map((d) => {
     const e = mapa.get(d), padrao = dias.includes(new Date(Date.parse(d)).getUTCDay()) && d >= inicioVendas;
-    return { data: d, aberta: e ? e.aberta === 1 : padrao, capacidade: e?.capacidade || CAPACIDADE, manual: !!e, turmas: ocup[d] || [0, 0, 0] };
+    return { data: d, aberta: e ? e.aberta === 1 : padrao, capacidade: e?.capacidade || CAPACIDADE, manual: !!e, turmas: ocup[d] || [0, 0, 0],
+      vagas: TURMAS.map((_, i) => capacidadeTurma(d, i, e?.capacidade)), evento: EVENTOS_VISITA[d] || null };
   });
   return json({ datas: lista });
 }
