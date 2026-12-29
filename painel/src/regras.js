@@ -7,7 +7,7 @@ export const TURMAS = ['10h', '13h', '15h'];
 export const CAPACIDADE = 25;
 // Eventos que ocupam uma turma da Visita no dia (mesmas datas e vagas de src/eventos-dados.js do site de visitas).
 export const EVENTOS_VISITA = {
-  '2027-02-27': { turma: 2, nome: 'Entardecer', capacidade: 50 },
+  '2027-02-27': { turma: 2, nome: 'Entardecer', capacidade: 50, soAdultos: true },
   '2027-03-20': { turma: 2, nome: 'Experience' },
 };
 export const capacidadeTurma = (data, turma, doDia) => {

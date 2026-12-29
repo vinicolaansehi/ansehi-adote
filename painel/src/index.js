@@ -373,6 +373,7 @@ async function lancarVisita(env, u, b) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !(turma >= 0 && turma < TURMAS.length)) return erro('Escolha a data e o horário.');
   if (data < hojeISO()) return erro('Essa data já passou.');
   if (adultos < 1 || jovens < 0 || criancas < 0) return erro('É preciso pelo menos um adulto.');
+  if (jovens + criancas > 0 && EVENTOS_VISITA[data]?.soAdultos && EVENTOS_VISITA[data].turma === turma) return erro('Este evento é só para maiores de 18 anos.');
   if (nome.length < 3) return erro('Informe o nome do cliente.');
   if (whatsapp.length < 10) return erro('Informe o WhatsApp com DDD.');
   if (cpf && !cpfValido(cpf)) return erro('CPF inválido. Confira os números (ou deixe em branco).');
@@ -408,9 +409,10 @@ async function remarcarVisita(env, u, codigo, b) {
   const data = limpar(b.data, 10), turma = Number(b.turma);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !(turma >= 0 && turma < TURMAS.length)) return erro('Escolha a nova data e o horário.');
   if (data < hojeISO()) return erro('Essa data já passou.');
-  const atual = await env.VISITA.prepare('SELECT codigo, data, turma, pessoas, email, status FROM reservas WHERE codigo = ?').bind(codigo).first();
+  const atual = await env.VISITA.prepare('SELECT codigo, data, turma, pessoas, adultos, email, status FROM reservas WHERE codigo = ?').bind(codigo).first();
   if (!atual || atual.status !== 'paga') return erro('Só dá para remarcar reserva paga.', 404);
   if (atual.data === data && atual.turma === turma) return erro('A reserva já está nessa data e horário.');
+  if (atual.pessoas > atual.adultos && EVENTOS_VISITA[data]?.soAdultos && EVENTOS_VISITA[data].turma === turma) return erro('Este evento é só para maiores de 18 anos.');
   const forcar = b.forcar === true && pode(u, 'cancelar');
   const cap = await capacidadeDe(env, data, turma), agora = Date.now();
   const r = await env.VISITA.prepare(
