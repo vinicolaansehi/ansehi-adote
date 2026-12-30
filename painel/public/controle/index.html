@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle ANSEHI</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#421400">
+<link rel="manifest" href="/controle/manifest.webmanifest">
+<link rel="icon" href="/img/icon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Controle ANSEHI">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Faculty+Glyphic&family=Albert+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bean:#421400;--burg:#7F081E;--tan:#CEB887;--lime:#DBDF71;--olive:#535435;--paper:#f6efe2;--card:#fffdf8;--ink:#2a0c00;--mute:#6f5a4c;--line:#e6dccb;--soft:#efe6d4}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 "Albert Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Faculty Glyphic",Georgia,serif;font-weight:400;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--tan);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--bean);color:var(--paper);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px}
+header img{height:30px}header h1{font-size:19px;flex:1}
+header button{background:none;border:0;color:var(--tan);font-size:13px;min-height:44px}
+main{max-width:900px;margin:0 auto;padding:16px 14px calc(170px + env(safe-area-inset-bottom))}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bean);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav a{flex:1;text-align:center;color:var(--tan);text-decoration:none;font-size:13px;padding:13px 2px;border-radius:10px;position:relative}
+nav a.on{background:var(--tan);color:var(--bean);font-weight:700}
+nav a i{position:absolute;top:2px;right:8px;background:var(--lime);color:var(--ink);font:700 11px/18px "Albert Sans";min-width:18px;border-radius:9px;padding:0 5px}
+h2{font-size:21px;margin:24px 0 8px}h2:first-child{margin-top:0}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px;max-width:62ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li>div:first-child{flex:1;min-width:0}
+.li b{font-weight:600}.li small{display:block;color:var(--mute);font-size:13px}
+.v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+button.li{width:100%;background:none;border-width:1px 0 0;text-align:left}
+.btn{border:0;border-radius:999px;padding:11px 18px;min-height:44px;background:var(--bean);color:var(--paper);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.btn.sec{background:var(--soft);color:var(--bean)}.btn.wa{background:#1b7a42;color:#fff}.btn.full{width:100%}.btn:disabled{opacity:.5}
+.barra{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0}
+.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--soft);color:var(--bean)}
+.tag.falta{background:#f6dcdf;color:var(--burg);font-weight:600}.tag.ok{background:#dfe9cf;color:#38480f}
+.qt{display:flex;align-items:center;gap:4px}
+.qt button{width:44px;height:44px;border-radius:50%;border:1px solid var(--tan);background:none;font-size:22px;line-height:1}
+.qt button.mais{background:var(--bean);border-color:var(--bean);color:var(--paper)}
+.qt span{min-width:26px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.fecha{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:5;background:var(--card);border-top:1px solid var(--line);padding:10px 14px}
+.fecha>div{max-width:900px;margin:0 auto;display:flex;align-items:center;gap:12px}.fecha b{font:400 25px "Faculty Glyphic",Georgia,serif;display:block;line-height:1.1}.fecha .btn{margin-left:auto}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,select{width:100%;padding:11px 12px;min-height:46px;border:1px solid #d6c8ae;border-radius:10px;background:#fff}
+.chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink)}.chk input{width:20px;min-height:20px;margin:0;flex:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;border-radius:10px;min-height:44px}.seg button.on{background:var(--bean);color:var(--paper)}
+.erro,.aviso{border-radius:12px;padding:11px 13px;font-size:14px;margin:10px 0}.erro{background:#fbe3e5;color:var(--burg)}.aviso{background:#f3ecc9}
+.saldo{background:var(--bean);color:var(--paper);border-radius:16px;padding:18px;margin-bottom:12px}
+.saldo b{display:block;font:400 40px/1.1 "Faculty Glyphic",Georgia,serif;margin:4px 0}.saldo p{margin:4px 0 14px;font-size:14px;color:var(--tan)}.saldo .btn{background:var(--lime);color:var(--ink)}
+.tot{display:grid;grid-template-columns:repeat(2,1fr);background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
+.tot div{padding:12px 14px}.tot small{color:var(--mute);font-size:13px;display:block}.tot b{font:400 21px "Faculty Glyphic",Georgia,serif}
+@media(min-width:700px){.tot{grid-template-columns:repeat(4,1fr)}}
+.cont{display:grid;grid-template-columns:1fr 96px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.cont:first-child{border-top:0}.cont input{text-align:right}
+dialog{border:0;padding:0;background:var(--paper);color:var(--ink);width:100%;max-width:560px;max-height:92dvh;border-radius:18px 18px 0 0;margin:auto auto 0}
+@media(min-width:700px){dialog{border-radius:18px;margin:auto}}
+dialog::backdrop{background:rgba(31,9,0,.55)}
+dialog form{padding:18px 16px calc(22px + env(safe-area-inset-bottom))}dialog h2{margin:0 0 6px}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;z-index:30;font-size:14px;width:max-content;max-width:90vw}
+.vazio{color:var(--mute);padding:22px 0;text-align:center}
+.entrar{min-height:100dvh;display:grid;place-items:center;background:var(--bean);padding:24px}.entrar form{background:var(--paper);border-radius:18px;padding:22px;width:100%;max-width:380px}.entrar img{display:block;width:170px;margin:0 auto 22px}
+</style>
+</head>
+<body>
+<div id="app"></div><dialog id="folha"></dialog>
+<script>
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = (c) => ((c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const nf = (n) => Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const dBR = (iso) => (iso ? iso.split('-').reverse().slice(0, 2).join('/') : '');
+const quando = (ms) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const un = (q, u) => `${nf(q)} ${u === 'un' ? 'un.' : u === 'garrafa' && q !== 1 ? 'garrafas' : u}`;
+const FORMA = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' }, PROD = { visita: 'Visita Fundadora', adote: 'Adote uma Videira', loja: 'Loja' };
+const valBR = (v) => String(v || '').replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '');
+let EU, carrinho = {}, chaveVenda = null, venda = {};
+
+async function api(c, body) {
+  const r = await fetch('/api/' + c, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}).catch(() => { throw new Error('Sem internet. Tente de novo.'); });
+  const d = await r.json().catch(() => ({ erro: 'Não deu certo. Tente de novo.' }));
+  if (r.status === 401 && c !== 'entrar') { entrar(); throw new Error('sessao'); }
+  if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo.');
+  return d;
+}
+const ctl = (c, b) => api('controle/' + c, b);
+function toast(m) { $('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2800); }
+function folha(html, enviar) {
+  const d = $('#folha');
+  d.innerHTML = `<form>${html}<div class="msg"></div><div class="barra"><button class="btn" style="flex:1">${enviar.rotulo}</button><button type="button" class="btn sec" data-x>Fechar</button></div></form>`;
+  $('[data-x]', d).onclick = () => d.close();
+  $('form', d).onsubmit = async (e) => {
+    e.preventDefault(); const b = $('.btn', d); b.disabled = true;
+    try { await enviar.faz(Object.fromEntries(new FormData(e.target)), e.target); d.close(); } catch (er) { $('.msg', d).innerHTML = `<div class="erro">${esc(er.message)}</div>`; } finally { b.disabled = false; }
+  };
+  if (!d.open) d.showModal();
+  return d;
+}
+// Botão que faz uma coisa e recarrega a tela.
+const liga = (el, sel, faz) => $$(sel, el).forEach((b) => { b.onclick = async (ev) => { b.disabled = true; try { await faz(b, ev); } catch (e) { if (e.message !== 'sessao') toast(e.message); } finally { b.disabled = false; } }; });
+
+function entrar() {
+  EU = null;
+  $('#app').innerHTML = `<div class="entrar"><div style="width:100%;max-width:380px"><img src="/img/logo.png" alt="ANSEHI Vinícola"><form><h2>Controle da vinícola</h2><p class="sub">Use o mesmo e-mail e senha do painel.</p>
+    <label>E-mail<input name="email" type="email" autocomplete="username" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><div class="msg"></div><div class="barra"><button class="btn full">Entrar</button></div></form></div></div>`;
+  $('.entrar form').onsubmit = async (e) => { e.preventDefault(); try { await api('entrar', Object.fromEntries(new FormData(e.target))); await iniciar(); } catch (er) { $('.msg').innerHTML = `<div class="erro">${esc(er.message)}</div>`; } };
+}
+const ABAS = () => [['vender', 'Vender'], ['carteira', 'Carteira'], EU.pode.estoque && ['estoque', 'Estoque'], EU.pode.estoque && ['compras', 'Compras'], EU.pode.clientes && ['clientes', 'Clientes'], EU.pode.financeiro && ['financeiro', 'Dinheiro']].filter(Boolean);
+async function iniciar() {
+  EU = await ctl('eu');
+  $('#app').innerHTML = `<header><img src="/img/logo.png" alt=""><h1>Controle</h1><button id="sair">${esc(EU.nome)} · Sair</button></header><main></main><nav>${ABAS().map(([k, n]) => `<a href="#${k}" data-k="${k}">${n}</a>`).join('')}</nav>`;
+  $('#sair').onclick = async () => { await api('sair', {}); entrar(); };
+  await rota();
+}
+let vez = 0;
+async function rota(manter) {
+  if (!EU) return;
+  const k = ABAS().some(([a]) => a === location.hash.slice(1)) ? location.hash.slice(1) : 'vender', minha = ++vez;
+  $$('nav a').forEach((a) => { a.classList.toggle('on', a.dataset.k === k); a.toggleAttribute('aria-current', a.dataset.k === k); });
+  $('.fecha')?.remove();
+  const el = document.createElement('div');
+  if (manter !== true) $('main').innerHTML = '<p class="vazio">Carregando…</p>';
+  try { await TELAS[k](el); if (minha !== vez) return; $('main').replaceChildren(el); if (k === 'vender') barraVenda(); } catch (e) { if (e.message !== 'sessao' && minha === vez) $('main').innerHTML = `<div class="erro">${esc(e.message)}</div>`; }
+  if (manter !== true) scrollTo(0, 0);
+}
+const recarregar = () => rota(true);
+
+// ---------- Vender ----------
+let PRODS = [];
+const somaVenda = () => PRODS.reduce((s, p) => s + (carrinho[p.id] || 0) * p.preco_centavos, 0);
+const porCategoria = (l) => [...Map.groupBy(l, (p) => p.categoria)];
+async function telaVender(el) {
+  const [a, b] = await Promise.all([ctl('produtos'), ctl('vendas')]);
+  PRODS = a.produtos;
+  el.innerHTML = porCategoria(PRODS).map(([c, l]) => `<h2>${esc(c)}</h2><div class="card">${l.map((p) => `<div class="li"><div><b>${esc(p.nome)}</b><small>${brl(p.preco_centavos)}${p.contado ? ` · ${p.saldo >= 1 ? nf(Math.floor(p.saldo)) + ' em estoque' : 'sem estoque no sistema'}` : ''}</small></div>
+    <div class="qt"><button data-m="${p.id}" aria-label="Tirar ${esc(p.nome)}" ${carrinho[p.id] ? '' : 'hidden'}>−</button><span data-q="${p.id}">${carrinho[p.id] || ''}</span><button class="mais" data-p="${p.id}" aria-label="Pôr ${esc(p.nome)}">+</button></div></div>`).join('')}</div>`).join('')
+    + `<h2>Últimas vendas</h2><div class="card">${b.vendas.map((v) => `<div class="li"><div><b>${esc(v.itens.map((i) => `${i.qtd}x ${i.nome}`).join(', '))}</b><small>${quando(v.em)} · ${FORMA[v.forma]}${v.parcelas > 1 ? ` ${v.parcelas}x` : ''}${v.cliente ? ' · ' + esc(v.cliente) : ''} · ${esc(v.usuario)}</small>
+      ${v.situacao === 'cancelada' ? '<span class="tag">Cancelada</span>' : v.pagamento === 'conferido' ? '<span class="tag ok">Pagamento conferido</span>' : ''}</div><div class="v">${brl(v.valor_centavos)}${v.pode_cancelar ? `<br><button class="btn sec" data-c="${v.codigo}">Cancelar</button>` : ''}</div></div>`).join('') || '<p class="vazio">Nenhuma venda ainda.</p>'}</div>`;
+  const muda = (id, n) => { carrinho[id] = Math.max(0, (carrinho[id] || 0) + n); if (!carrinho[id]) delete carrinho[id]; $(`[data-q="${id}"]`, el).textContent = carrinho[id] || ''; $(`[data-m="${id}"]`, el).hidden = !carrinho[id]; barraVenda(); };
+  $$('[data-p]', el).forEach((x) => (x.onclick = () => muda(x.dataset.p, 1))); $$('[data-m]', el).forEach((x) => (x.onclick = () => muda(x.dataset.m, -1)));
+  $$('[data-c]', el).forEach((x) => (x.onclick = () => folha('<h2>Cancelar esta venda?</h2><p class="sub">Os produtos voltam para o estoque e a comissão é retirada. Se o cliente já pagou, a devolução é feita no Mercado Pago.</p>', { rotulo: 'Cancelar venda', faz: async () => { await ctl(`vendas/${x.dataset.c}/cancelar`, {}); toast('Venda cancelada'); recarregar(); } })));
+}
+function barraVenda() {
+  $('.fecha')?.remove();
+  const n = Object.values(carrinho).reduce((a, b) => a + b, 0);
+  if (!n) return;
+  const d = document.createElement('div'); d.className = 'fecha';
+  d.innerHTML = `<div><div><small>${n} ${n === 1 ? 'item' : 'itens'}</small><b>${brl(somaVenda())}</b></div><button class="btn">Fechar venda</button></div>`;
+  $('.btn', d).onclick = fecharVenda; $('#app').append(d);
+}
+function fecharVenda() {
+  chaveVenda ||= crypto.randomUUID(); venda = { forma: 'pix', parcelas: 1, desc: 0 };
+  const d = folha(`<h2>Fechar venda</h2><p class="sub">${PRODS.filter((p) => carrinho[p.id]).map((p) => `${carrinho[p.id]}x ${esc(p.nome)}`).join(', ')}</p>
+    <div class="seg" data-s="forma"><button type="button" data-v="pix">Pix</button><button type="button" data-v="cartao">Cartão</button><button type="button" data-v="dinheiro">Dinheiro</button></div><div id="parc"></div>
+    <label>Nome do cliente<input name="cliente" autocomplete="off"></label>
+    <div class="g2"><label>WhatsApp<input name="whatsapp" inputmode="tel"></label><label>CPF<input name="cpf" inputmode="numeric"></label></div>
+    <label class="chk"><input type="checkbox" name="aceita">O cliente aceita receber mensagens da ANSEHI no WhatsApp</label><div id="pad"></div>
+    <p style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 0">Total <b id="tot" style="font:400 30px 'Faculty Glyphic',serif"></b></p>`,
+  { rotulo: 'Registrar venda', faz: async (f) => {
+    const r = await ctl('vendas', { ...f, aceita: !!f.aceita, forma: venda.forma, parcelas: venda.parcelas, chave: chaveVenda, itens: Object.entries(carrinho).map(([id, qtd]) => ({ id: Number(id), qtd })) });
+    carrinho = {}; chaveVenda = null; toast(`Venda registrada: ${brl(r.valor_centavos)}`); recarregar();
+  } });
+  const pinta = () => {
+    const t = Math.round(somaVenda() * (1 - venda.desc / 100));
+    if (t <= 50000 || venda.forma !== 'cartao') venda.parcelas = 1;
+    $('#tot', d).textContent = brl(t);
+    $('#parc', d).innerHTML = venda.forma === 'cartao' && t > 50000 ? `<label>Parcelas sem juros</label><div class="seg">${[1, 2, 3].map((n) => `<button type="button" data-n="${n}" class="${venda.parcelas === n ? 'on' : ''}">${n}x</button>`).join('')}</div>` : '';
+    $$('[data-n]', d).forEach((b) => (b.onclick = () => { venda.parcelas = Number(b.dataset.n); pinta(); }));
+    $$('[data-v]', d).forEach((b) => { b.classList.toggle('on', b.dataset.v === venda.forma); b.setAttribute('aria-pressed', b.dataset.v === venda.forma); });
+  };
+  $$('[data-v]', d).forEach((b) => (b.onclick = () => { venda.forma = b.dataset.v; pinta(); }));
+  $('[name=cpf]', d).oninput = async (e) => {
+    const c = e.target.value.replace(/\D/g, ''); let p = null;
+    if (c.length === 11) p = (await ctl('padrinho?cpf=' + c).catch(() => ({}))).padrinho;
+    if (e.target.value.replace(/\D/g, '') !== c) return;
+    venda.desc = p?.desconto || 0;
+    $('#pad', d).innerHTML = p ? `<div class="aviso">${esc(p.nome)} apadrinha uma videira: ${p.desconto}% de desconto e ${p.cashback}% de cashback nesta compra.</div>` : '';
+    if (p && !$('[name=cliente]', d).value) $('[name=cliente]', d).value = p.nome;
+    pinta();
+  };
+  pinta();
+}
+
+// ---------- Carteira ----------
+async function telaCarteira(el) {
+  const c = await ctl('carteira'), aberto = c.saques.find((s) => s.situacao === 'pedido'), semPct = c.pct.loja == null && c.pct.visita == null && c.pct.adote == null;
+  el.innerHTML = `<div class="saldo">Comissão disponível<b>${brl(c.disponivel)}</b><p>${c.conferindo ? `Mais ${brl(c.conferindo)} (valor aproximado) assim que os pagamentos forem conferidos.` : 'A comissão entra aqui quando o pagamento do cliente é conferido.'}</p>
+      ${aberto ? `Pedido de ${brl(aberto.valor_centavos)} em andamento. Cai até ${dBR(aberto.prazo)}.` : `<button class="btn" id="sacar" ${c.disponivel > 0 ? '' : 'disabled'}>Pedir minha comissão</button>`}</div>
+    ${semPct ? '<div class="aviso">A sua comissão ainda não foi cadastrada. Fale com um sócio.</div>' : ''}
+    <div class="card"><button class="li" id="pix"><div><b>Chave Pix</b><small>${esc(c.pix) || 'Cadastre para poder receber'}</small></div><span class="tag">${c.pix ? 'Trocar' : 'Cadastrar'}</span></button></div>
+    <h2>Minhas vendas</h2><div class="card">${c.vendas.map((v) => `<div class="li"><div><b>${esc(v.cliente || PROD[v.produto])}</b><small>${PROD[v.produto]} · ${quando(v.em)} · ${brl(v.valor_centavos)}</small></div><div class="v">${v.situacao === 'conferido' ? `<b>${brl(v.comissao_centavos)}</b><small>liberada</small>` : v.situacao === 'cancelado' ? '<small>cancelada</small>' : '<small>conferindo<br>pagamento</small>'}</div></div>`).join('') || '<p class="vazio">As suas vendas aparecem aqui.</p>'}</div>
+    ${c.saques.length ? `<h2>Comissões pedidas</h2><div class="card">${c.saques.map((s) => `<div class="li"><div><b>${brl(s.valor_centavos)}</b><small>Pedido em ${quando(s.em)}</small></div><span class="tag ${s.situacao === 'pago' ? 'ok' : ''}">${s.situacao === 'pago' ? 'Pago' : 'Até ' + dBR(s.prazo)}</span></div>`).join('')}</div>` : ''}`;
+  $('#pix', el).onclick = () => folha(`<h2>Chave Pix</h2><label>Onde você quer receber<input name="pix" value="${esc(c.pix)}" required></label>`, { rotulo: 'Salvar chave', faz: async (f) => { await ctl('carteira/pix', f); toast('Chave salva'); recarregar(); } });
+  liga(el, '#sacar', async () => { const r = await ctl('carteira/sacar', {}); toast(`Pedido feito. Cai até ${dBR(r.prazo)}.`); recarregar(); });
+}
+
+// ---------- Estoque ----------
+async function telaEstoque(el) {
+  const d = await ctl('estoque');
+  const linha = (i) => `<button class="li" data-i="${i.id}"><div><b>${esc(i.nome)}</b><small>${i.minimo == null ? 'Sem estoque mínimo' : `Mínimo ${nf(i.minimo)}`}${i.a_caminho ? ` · ${nf(i.a_caminho)} a caminho` : ''}${i.esperado ? ` · próximas visitas usam ${nf(i.esperado)}` : ''}</small></div><div class="v">${i.contado_em ? `<b>${un(i.saldo, i.unidade)}</b>` : '<span class="tag">Contar</span>'}${i.comprar ? '<br><span class="tag falta">Repor</span>' : ''}</div></button>`;
+  el.innerHTML = `${d.faltam_contar ? `<div class="aviso">${d.faltam_contar === d.itens.length ? 'Comece pela contagem: diga quanto tem de cada item.' : `Faltam contar ${d.faltam_contar} itens.`} Só o que foi contado dá baixa sozinho e entra na lista de compras.</div>` : ''}
+    <div class="barra"><button class="btn" id="contar">Contar estoque</button><button class="btn sec" id="novo">Novo item</button><button class="btn sec" id="gasto">O que cada visita gasta</button></div>
+    ${porCategoria(d.itens).map(([c, l]) => `<h2>${esc(c)}</h2><div class="card">${l.map(linha).join('')}</div>`).join('')}`;
+  $('#contar', el).onclick = () => folha(`<h2>Contar estoque</h2><p class="sub">Escreva só o que você contou agora. O que ficar em branco não muda.</p>${porCategoria(d.itens).map(([c, l]) => `<h2 style="margin-top:18px">${esc(c)}</h2>${l.map((i) => `<label class="cont" style="margin:0;color:inherit">${esc(i.nome)}<input inputmode="decimal" data-ct="${i.id}" placeholder="${i.contado_em ? nf(i.saldo) : ''}" aria-label="Quantidade de ${esc(i.nome)}"></label>`).join('')}`).join('')}`,
+    { rotulo: 'Salvar contagem', faz: async (_f, form) => { const r = await ctl('estoque/contagem', { itens: $$('[data-ct]', form).filter((x) => x.value.trim()).map((x) => ({ id: Number(x.dataset.ct), qtd: valBR(x.value) })) }); toast(`${r.contados} ${r.contados === 1 ? 'item contado' : 'itens contados'}`); recarregar(); } });
+  $('#novo', el).onclick = () => editarItem({}, d); $('#gasto', el).onclick = () => telaGasto(d);
+  $$('[data-i]', el).forEach((b) => (b.onclick = () => editarItem(d.itens.find((i) => i.id === Number(b.dataset.i)), d)));
+}
+function editarItem(i, d) {
+  const cats = [...new Set(d.itens.map((x) => x.categoria))];
+  const f = folha(`<h2>${i.id ? esc(i.nome) : 'Novo item'}</h2>${i.id ? '<div class="barra"><button type="button" class="btn sec" id="perda">Dar baixa</button><button type="button" class="btn sec" id="hist">Ver movimentos</button></div>' : ''}
+    <label>Nome<input name="nome" value="${esc(i.nome)}" required></label>
+    <div class="g2"><label>Categoria<input name="categoria" list="cats" value="${esc(i.categoria)}" required></label><label>Unidade<select name="unidade">${['un', 'garrafa', 'kg', 'litro', 'pacote', 'caixa', 'rolo'].map((u) => `<option value="${u}" ${u === i.unidade ? 'selected' : ''}>${u === 'un' ? 'unidade' : u}</option>`).join('')}</select></label></div><datalist id="cats">${cats.map((c) => `<option>${esc(c)}`).join('')}</datalist>
+    <div class="g3"><label>Mínimo<input name="minimo" inputmode="decimal" value="${i.minimo ?? ''}"></label><label>Repor até<input name="ideal" inputmode="decimal" value="${i.ideal ?? ''}"></label><label>Vem de quantos<input name="embalagem" inputmode="decimal" value="${i.embalagem ?? 1}"></label></div>
+    <label>Fornecedor<select name="fornecedor_id"><option value="">Escolher</option>${d.fornecedores.map((x) => `<option value="${x.id}" ${x.id === i.fornecedor_id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
+    <label>Link de compra, se for pela internet<input name="link" type="url" value="${esc(i.link)}" placeholder="https://"></label>
+    <label>Preço de venda (em branco, não aparece em Vender)<input name="preco" inputmode="decimal" value="${i.preco_centavos ? (i.preco_centavos / 100).toFixed(2).replace('.', ',') : ''}"></label>
+    ${i.id ? '<label class="chk"><input type="checkbox" name="fora">Não usamos mais este item</label>' : ''}`,
+  { rotulo: 'Salvar item', faz: async (v) => { await ctl('itens', { ...v, preco: valBR(v.preco), id: i.id, ativo: !v.fora }); toast('Item salvo'); recarregar(); } });
+  if (!i.id) return;
+  $('#perda', f).onclick = () => folha(`<h2>Dar baixa: ${esc(i.nome)}</h2><p class="sub">Para quebra, perda ou uso fora das visitas e das vendas.</p><label>Quantidade<input name="qtd" inputmode="decimal" required></label>`, { rotulo: 'Dar baixa', faz: async (v) => { await ctl('estoque/perda', { id: i.id, qtd: valBR(v.qtd) }); toast('Baixa feita'); recarregar(); } });
+  $('#hist', f).onclick = async () => {
+    const { movimentos: m } = await ctl(`itens/${i.id}/movimentos`), T = { contagem: 'Contagem', venda: 'Venda', estorno: 'Venda cancelada', visita: 'Visita Fundadora', entardecer: 'Entardecer', adocao: 'Adoção de videira', placa_emb: 'Placa de embaixador', compra: 'Compra recebida', perda: 'Baixa manual' };
+    folha(`<h2>${esc(i.nome)}</h2><div class="card">${m.map((x) => `<div class="li"><div><b>${T[x.tipo] || x.tipo}</b><small>${quando(x.em)} · ${esc(x.usuario)}</small></div><div class="v">${x.qtd > 0 ? '+' : ''}${nf(x.qtd)}</div></div>`).join('') || '<p class="vazio">Nada ainda.</p>'}</div>`, { rotulo: 'Pronto', faz: async () => {} });
+  };
+}
+async function telaGasto(d) {
+  const { consumo } = await ctl('consumo');
+  const G = { visita: 'Visita Fundadora', entardecer: 'Entardecer', adocao: 'Adoção de videira', placa_emb: 'Placa de embaixador' }, P = { adulto: 'por adulto', pessoa: 'por pessoa', turma: 'por turma', placa: 'por placa', ess: 'no Essencial', sel: 'no Seleção', res: 'no Reserva', duo: 'no Duetto' };
+  const f = folha(`<h2>O que cada visita gasta</h2><p class="sub">Quando a visita termina, o sistema multiplica pelo número de pessoas e dá baixa sozinho.</p>
+    ${Object.entries(G).map(([g, n]) => { const l = consumo.filter((c) => c.gatilho === g); return `<h2 style="margin-top:18px">${n}</h2><div class="card">${l.map((c) => `<button type="button" class="li" data-g="${consumo.indexOf(c)}"><div><b>${esc(c.nome)}</b><small>${nf(c.qtd)} ${c.unidade === 'un' ? '' : c.unidade} ${P[c.por]}</small></div><span class="tag ${c.confirmado ? 'ok' : 'falta'}">${c.confirmado ? 'Dá baixa' : 'Confirmar'}</span></button>`).join('') || '<p class="vazio">Nada cadastrado.</p>'}</div>`; }).join('')}`, { rotulo: 'Adicionar gasto', faz: async () => { setTimeout(() => editar({}), 0); } });
+  const editar = (c) => folha(`<h2>${c.nome ? esc(c.nome) : 'Novo gasto'}</h2><p class="sub">Para tirar da lista, deixe a quantidade em zero.</p>
+    ${c.nome ? '' : `<label>Item<select name="item_id">${d.itens.map((i) => `<option value="${i.id}">${esc(i.nome)}</option>`).join('')}</select></label><label>Quando gasta<select name="gp">${Object.entries({ visita: ['adulto', 'pessoa', 'turma'], entardecer: ['adulto', 'pessoa', 'turma'], adocao: ['placa', 'ess', 'sel', 'res', 'duo'] }).flatMap(([g, ps]) => ps.map((p) => `<option value="${g}|${p}">${G[g]}, ${P[p]}</option>`)).join('')}</select></label>`}
+    <label>Quantidade${c.nome ? ` ${P[c.por]}` : ''}<input name="qtd" inputmode="decimal" value="${c.qtd != null ? String(c.qtd).replace('.', ',') : ''}" required></label>`, { rotulo: 'Salvar', faz: async (v) => { const [g, p] = c.nome ? [c.gatilho, c.por] : v.gp.split('|'); await ctl('consumo', { gatilho: g, por: p, item_id: c.item_id || v.item_id, qtd: v.qtd }); toast('Salvo'); recarregar(); setTimeout(() => telaGasto(d), 0); } });
+  $$('[data-g]', f).forEach((b) => (b.onclick = () => editar(consumo[b.dataset.g])));
+}
+
+// ---------- Compras ----------
+async function telaCompras(el) {
+  const [d, e] = await Promise.all([ctl('compras'), ctl('estoque')]);
+  el.innerHTML = `<h2>Para pedir</h2><p class="sub">A conta usa o estoque de agora, o que já foi pedido e as ${nf(d.visitantes)} pessoas com visita marcada nos próximos 8 dias.</p>
+    ${d.lista.map((g, n) => `<div class="card"><div class="li"><div><b>${esc(g.fornecedor?.nome || 'Sem fornecedor')}</b>${g.fornecedor?.auto ? '<small>E-mail automático na segunda, às 8h</small>' : ''}</div></div>
+      ${g.itens.map((i) => `<div class="li"><div>${esc(i.nome)}<small>Tem ${un(i.saldo, i.unidade)}</small></div><div class="v"><b>${un(i.qtd, i.unidade)}</b>${i.link ? `<br><a href="${esc(i.link)}" target="_blank" rel="noopener">Abrir loja</a>` : ''}</div></div>`).join('')}
+      <div class="barra">${g.whats ? `<a class="btn wa" href="${esc(g.whats)}" target="_blank" rel="noopener" data-w="${n}">Enviar no WhatsApp</a>` : ''}<button class="btn sec" data-j="${n}">Já pedi</button></div></div>`).join('') || `<div class="card"><p class="vazio">${e.itens.some((i) => i.contado_em && i.minimo != null) ? 'Nada para repor agora.' : 'Conte o estoque e defina o mínimo de cada item para a lista aparecer aqui.'}</p></div>`}
+    ${d.abertas.length ? `<h2>A caminho</h2>${d.abertas.map((c) => `<div class="card"><div class="li"><div><b>${esc(c.fornecedor || 'Sem fornecedor')}</b><small>Pedido em ${quando(c.em)}${c.canal === 'email' ? ', por e-mail automático' : ''}</small></div></div><div class="li"><div>${c.itens.map((i) => `${un(i.qtd, i.unidade)} de ${esc(i.nome)}`).join('<br>')}</div></div><div class="barra"><button class="btn" data-ch="${c.id}">Chegou</button><button class="btn sec" data-ca="${c.id}">Cancelar pedido</button></div></div>`).join('')}` : ''}
+    <h2>Fornecedores</h2><div class="card">${e.fornecedores.map((f) => `<button class="li" data-f="${f.id}"><div><b>${esc(f.nome)}</b><small>${[f.contato, f.whatsapp, f.email].filter(Boolean).map(esc).join(' · ') || 'Sem contato'}</small></div>${f.auto ? '<span class="tag ok">E-mail automático</span>' : ''}</button>`).join('')}<button class="li" id="nf"><b>Adicionar fornecedor</b></button>
+      <button class="li" id="em"><div><b>E-mail que recebe as respostas</b><small>${esc(d.compras_email) || 'Ainda não definido'}</small></div></button></div>
+    ${d.email_ligado ? '' : '<div class="aviso">O envio por e-mail ainda não está ligado. Por enquanto, o pedido sai pelo WhatsApp.</div>'}`;
+  const registrar = (g) => ctl('compras', { fornecedor_id: g.fornecedor?.id, itens: g.itens });
+  $$('[data-w]', el).forEach((a) => (a.onclick = () => { registrar(d.lista[a.dataset.w]).then(() => { toast('Pedido anotado como a caminho'); recarregar(); }).catch((x) => toast(x.message)); }));
+  liga(el, '[data-j]', async (b) => { await registrar(d.lista[b.dataset.j]); toast('Pedido anotado como a caminho'); recarregar(); });
+  liga(el, '[data-ca]', async (b) => { await ctl(`compras/${b.dataset.ca}/cancelar`, {}); toast('Pedido cancelado'); recarregar(); });
+  $$('[data-ch]', el).forEach((b) => (b.onclick = () => {
+    const c = d.abertas.find((x) => x.id === Number(b.dataset.ch));
+    folha(`<h2>Chegou</h2><p class="sub">Se veio tudo certo, é só confirmar.</p>${c.itens.map((i) => `<label class="cont" style="margin:0;color:inherit">${esc(i.nome)}<input inputmode="decimal" data-r="${i.item_id}" value="${String(i.qtd).replace('.', ',')}"></label>`).join('')}
+      <div class="g2"><label>Valor da compra<input name="valor" inputmode="decimal"></label><label>Vencimento<input name="vencimento" type="date" value="${EU.hoje}"></label></div><label class="chk"><input type="checkbox" name="pago">Já está pago</label>`,
+    { rotulo: 'Confirmar chegada', faz: async (v, form) => { await ctl(`compras/${c.id}/chegou`, { ...v, valor: valBR(v.valor), pago: !!v.pago, itens: $$('[data-r]', form).map((x) => ({ id: Number(x.dataset.r), qtd: valBR(x.value) || 0 })) }); toast('Estoque atualizado'); recarregar(); } });
+  }));
+  const forn = (f) => folha(`<h2>${f.id ? esc(f.nome) : 'Novo fornecedor'}</h2><label>Nome<input name="nome" value="${esc(f.nome)}" required></label><label>Com quem falar<input name="contato" value="${esc(f.contato)}"></label><div class="g2"><label>WhatsApp<input name="whatsapp" inputmode="tel" value="${esc(f.whatsapp)}"></label><label>E-mail<input name="email" type="email" value="${esc(f.email)}"></label></div><label class="chk"><input type="checkbox" name="auto" ${f.auto ? 'checked' : ''}>Mandar o pedido sozinho por e-mail, toda segunda às 8h</label>`, { rotulo: 'Salvar fornecedor', faz: async (v) => { await ctl('fornecedores', { ...v, auto: !!v.auto, id: f.id }); toast('Fornecedor salvo'); recarregar(); } });
+  $('#nf', el).onclick = () => forn({}); $$('[data-f]', el).forEach((b) => (b.onclick = () => forn(e.fornecedores.find((f) => f.id === Number(b.dataset.f)))));
+  $('#em', el).onclick = () => folha(`<h2>Respostas dos fornecedores</h2><p class="sub">Quem cuida das compras recebe uma cópia de cada pedido e as respostas.</p><label>E-mail<input name="email" type="email" value="${esc(d.compras_email)}" required></label>`, { rotulo: 'Salvar e-mail', faz: async (v) => { await ctl('compras/email', v); toast('E-mail salvo'); recarregar(); } });
+}
+
+// ---------- Clientes ----------
+async function telaClientes(el) {
+  const d = await ctl('clientes'), falar = d.clientes.filter((c) => c.assunto);
+  const sobre = (c) => [c.adotou && 'Apadrinha videira', c.vai ? `Visita marcada: ${dBR(c.vai)}` : c.visitou && `Visitou em ${dBR(c.visitou)}`, c.loja && 'Comprou na loja'].filter(Boolean).join(' · ');
+  el.innerHTML = `<h2>Para falar agora</h2><p class="sub">A mensagem já vai escrita. Você confere e envia.</p><div class="card">${falar.map((c) => `<div class="li" style="flex-wrap:wrap"><div style="flex-basis:60%"><b>${esc(c.nome)}</b><small>${sobre(c)}</small></div><div class="barra" style="padding:0"><a class="btn wa" href="${esc(c.assunto.whats)}" target="_blank" rel="noopener" data-w="${c.fone}|${c.assunto.motivo}">${esc(c.assunto.rotulo)}</a><button class="btn sec" data-p="${c.fone}">Não quer mensagens</button></div></div>`).join('') || '<p class="vazio">Ninguém na fila hoje.</p>'}</div>
+    <h2>Todos os clientes (${d.total})</h2><label>Buscar por nome ou telefone<input id="b" type="search"></label><div class="card" id="l" style="margin-top:12px"></div>`;
+  const pinta = () => { const q = $('#b', el).value.toLowerCase(); $('#l', el).innerHTML = d.clientes.filter((c) => !q || `${c.nome} ${c.fone}`.toLowerCase().includes(q)).slice(0, 100).map((c) => `<div class="li"><div><b>${esc(c.nome)}</b><small>${sobre(c)}</small></div><div class="v">${brl(c.total)}${c.cashback > 0 ? `<small>${brl(c.cashback)} de cashback</small>` : ''}</div></div>`).join('') || '<p class="vazio">Ninguém encontrado.</p>'; };
+  pinta(); $('#b', el).oninput = pinta;
+  $$('[data-w]', el).forEach((a) => (a.onclick = () => { const [fone, motivo] = a.dataset.w.split('|'); ctl('clientes', { fone, motivo }).then(recarregar).catch((x) => toast(x.message)); }));
+  liga(el, '[data-p]', async (b) => { await ctl('clientes', { fone: b.dataset.p, motivo: 'parar' }); toast('Não aparece mais na fila'); recarregar(); });
+}
+
+// ---------- Dinheiro ----------
+let MES = null;
+async function telaFinanceiro(el) {
+  const d = await ctl('financeiro' + (MES ? '?mes=' + MES : ''));
+  const devidas = d.contas.filter((c) => !c.pago_em);
+  el.innerHTML = `<label style="margin-top:0">Mês<input type="month" id="mes" value="${d.mes}"></label><div style="height:12px"></div>
+    <div class="tot"><div><small>Vendido</small><b>${brl(d.vendido)}</b></div><div><small>Já conferido</small><b>${brl(d.conferido)}</b></div><div><small>Líquido, sem as taxas</small><b>${brl(d.liquido)}</b></div><div><small>Comissões</small><b>${brl(d.comissoes)}</b></div></div>
+    <div class="card">${d.produtos.map((p) => `<div class="li"><div><b>${PROD[p.produto]}</b><small>${p.n} ${p.n === 1 ? 'venda' : 'vendas'}</small></div><div class="v">${brl(p.valor)}</div></div>`).join('')}</div>
+    ${d.mp_ligado ? '' : '<div class="aviso">O Mercado Pago ainda não está ligado. Até lá, confira os pagamentos à mão.</div>'}
+    ${d.saques.length ? `<h2>Comissões para pagar</h2><div class="card">${d.saques.map((s) => `<div class="li"><div><b>${esc(s.usuario)}: ${brl(s.valor_centavos)}</b><small>Até ${dBR(s.prazo)} · Pix ${esc(s.pix)}</small></div><button class="btn" data-sq="${s.id}">Paguei</button></div>`).join('')}</div>` : ''}
+    <h2>Pagamentos a conferir</h2><p class="sub">${d.mp_ligado ? `O sistema confere sozinho a cada 5 minutos${d.mp_ultima ? ` (última vez: ${quando(d.mp_ultima)})` : ''}. Aqui só fica o que ele não conseguiu ligar.` : 'Quando o Mercado Pago estiver ligado, esta lista se resolve sozinha.'}</p>
+    <div class="card">${d.abertos.map((r) => `<div class="li"><div><b>${brl(r.valor_centavos)}</b><small>${PROD[r.produto]}${r.cliente ? ' · ' + esc(r.cliente) : ''} · ${FORMA[r.forma] || esc(r.forma)} · ${quando(r.em)} · ${esc(r.vendedor)}</small></div><button class="btn sec" data-cf="${r.codigo}">Conferir</button></div>`).join('') || '<p class="vazio">Tudo conferido.</p>'}</div>
+    ${d.soltos.length ? `<h2>Entrou no Mercado Pago sem venda</h2><div class="card">${d.soltos.map((p) => `<div class="li"><div><b>${brl(p.valor_centavos)}</b><small>${FORMA[p.forma]} · ${quando(p.em)}${p.descricao ? ' · ' + esc(p.descricao) : ''}</small></div><button class="btn sec" data-ig="${p.id}">Não é venda</button></div>`).join('')}</div>` : ''}
+    <h2>Contas a pagar</h2><div class="card">${devidas.map((c) => `<div class="li"><div><b>${esc(c.descricao)}</b><small>Vence em ${dBR(c.vencimento)}${c.vencimento < EU.hoje ? ' <span class="tag falta">Atrasada</span>' : ''}</small></div><div class="v">${brl(c.valor_centavos)}<br><button class="btn sec" data-pg="${c.id}">Paguei</button></div></div>`).join('') || '<p class="vazio">Nenhuma conta aberta.</p>'}</div><button class="btn sec" id="nc">Lançar conta</button>
+    <h2>Comissão de cada pessoa</h2><p class="sub">Calculada sobre o valor que sobra depois da taxa do Mercado Pago.</p><div class="card">${d.equipe.map((p) => `<button class="li" data-eq="${p.id}"><div><b>${esc(p.nome)}</b><small>${[['Loja', p.loja_pct], ['Visita', p.visita_pct], ['Adote', p.adote_pct]].filter(([, v]) => v != null).map(([n, v]) => `${n} ${nf(v)}%`).join(' · ') || 'Sem comissão cadastrada'}</small></div><span class="tag">Mudar</span></button>`).join('')}</div>`;
+  $('#mes', el).onchange = (e) => { MES = e.target.value; recarregar(); };
+  liga(el, '[data-sq]', async (b) => { await ctl('financeiro/saque', { id: b.dataset.sq }); toast('Comissão marcada como paga'); recarregar(); });
+  liga(el, '[data-ig]', async (b) => { await ctl('financeiro/ignorar', { id: b.dataset.ig }); recarregar(); });
+  liga(el, '[data-pg]', async (b) => { await ctl('financeiro/conta/pagar', { id: b.dataset.pg }); toast('Conta paga'); recarregar(); });
+  $$('[data-cf]', el).forEach((b) => (b.onclick = () => {
+    const r = d.abertos.find((x) => x.codigo === b.dataset.cf), op = d.soltos.filter((p) => p.valor_centavos === r.valor_centavos);
+    folha(`<h2>Conferir ${brl(r.valor_centavos)}</h2><label>Como esse dinheiro entrou<select name="mp_id">${op.map((p) => `<option value="${esc(p.id)}">Mercado Pago, ${FORMA[p.forma]}, ${quando(p.em)}</option>`).join('')}<option value="">Dinheiro ou outra conta</option></select></label>`, { rotulo: 'Confirmar que entrou', faz: async (v) => { await ctl('financeiro/conferir', { codigo: r.codigo, mp_id: v.mp_id }); toast('Pagamento conferido'); recarregar(); } });
+  }));
+  $('#nc', el).onclick = () => folha(`<h2>Lançar conta</h2><label>O que é<input name="descricao" required></label><div class="g2"><label>Valor<input name="valor" inputmode="decimal" required></label><label>Vencimento<input name="vencimento" type="date" value="${EU.hoje}" required></label></div>`, { rotulo: 'Lançar conta', faz: async (v) => { await ctl('financeiro/conta', { ...v, valor: valBR(v.valor) }); toast('Conta lançada'); recarregar(); } });
+  $$('[data-eq]', el).forEach((b) => (b.onclick = () => { const p = d.equipe.find((x) => x.id === Number(b.dataset.eq)); folha(`<h2>Comissão: ${esc(p.nome)}</h2><p class="sub">Em %. Vale para as próximas vendas.</p><div class="g3"><label>Loja<input name="loja_pct" inputmode="decimal" value="${p.loja_pct ?? ''}"></label><label>Visita<input name="visita_pct" inputmode="decimal" value="${p.visita_pct ?? ''}"></label><label>Adote<input name="adote_pct" inputmode="decimal" value="${p.adote_pct ?? ''}"></label></div>`, { rotulo: 'Salvar comissão', faz: async (v) => { await ctl('financeiro/comissao', { ...v, usuario_id: p.id }); toast('Comissão salva'); recarregar(); } }); }));
+}
+
+const TELAS = { vender: telaVender, carteira: telaCarteira, estoque: telaEstoque, compras: telaCompras, clientes: telaClientes, financeiro: telaFinanceiro };
+addEventListener('hashchange', rota);
+iniciar().catch(() => { if (!EU && !$('.entrar')) entrar(); });
+</script>
+</body>
+</html>

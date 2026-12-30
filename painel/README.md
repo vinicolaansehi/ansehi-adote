@@ -46,3 +46,14 @@ Aba **Prospecção** (todos os perfis). Código em `src/prospeccao.js`, tabelas 
 Formulário público em **cafeevinho.ansehi.com.br** (o antigo forms.ansehi.com.br continua funcionando) (arquivos em `public/clube/`): 5 telas com animação (nome, WhatsApp, e-mail, CPF, nascimento + autorização LGPD) e tela de obrigado. Grava na tabela `clube_cafe` do banco do painel (criada sozinha na primeira chamada; o mesmo CPF atualiza o cadastro).
 
 No painel, o menu ☰ do topo abre **Clube do Café** (Sócio e Operação): lista, busca, filtro de quem ainda não recebeu boas-vindas, "Baixar planilha" (CSV) e o botão de boas-vindas que abre o WhatsApp com a mensagem pronta (`MSG_CLUBE` em `public/index.html`) e marca quem enviou.
+
+## Controle ANSEHI (controle.ansehi.com.br)
+
+Estoque, compras, vendas da loja, comissões, clientes e conciliação. Roda neste mesmo Worker, com o mesmo login e o mesmo banco.
+
+- Código: `src/controle.js` (rotas e cron), `src/controle-regras.js` (regras puras), `public/controle/` (tela).
+- Banco: aplicar `controle-schema.sql` e depois `controle-seed.sql` no D1 `ansehi-painel`, uma vez, antes de publicar. Só criam tabelas novas.
+- Segredos opcionais no Worker `ansehi-painel`: `MP_ACCESS_TOKEN` (conciliação, só leitura) e `RESEND_API_KEY` (pedido por e-mail ao fornecedor). Sem eles, tudo funciona à mão.
+- Baixa automática: visita terminada (pessoas x consumo confirmado), adoção paga e placa de embaixador. Só para item já contado.
+- Segunda, 8h: lista de compras no aviso do celular e e-mail aos fornecedores marcados como automáticos.
+- O cashback do padrinho na loja é lançado pela própria venda: não lançar de novo na ficha do painel.

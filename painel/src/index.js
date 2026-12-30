@@ -14,6 +14,7 @@ import { semearMateriais } from './materiais-iniciais.js';
 import { rotasEmbaixadores } from './embaixadores.js';
 import { rotasCupons, rotasCarteira, servirAppEmbaixador, servirFotoEmb } from './cupons.js';
 import { cadastrarClube, rotasClube } from './clube.js';
+import { rotasControle, cronControle } from './controle.js';
 
 const SESSAO_DIAS = 180;
 const CONVITE_DIAS = 7;
@@ -39,6 +40,8 @@ export default {
         if (p.startsWith('/clube/')) return env.ASSETS.fetch(req);
         return new Response('Não encontrado', { status: 404 });
       }
+      // controle.ansehi.com.br: estoque, vendas da loja e financeiro. Mesmo login do painel, tela própria.
+      if (url.hostname === 'controle.ansehi.com.br' && p === '/') return env.ASSETS.fetch(new Request(new URL('/controle/', url), req));
       if (p.startsWith('/exportar/')) return await exportar(env, url);
       const mat = p.match(/^\/m\/([A-Za-z0-9_-]{10,})$/);
       if (mat) return await servirMaterial(env, mat[1]);
@@ -69,7 +72,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env), vigiarSites(env), confirmarLancadas(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env), vigiarSites(env), confirmarLancadas(env), cronControle(env, avisar)]));
   },
 };
 
@@ -100,6 +103,7 @@ async function api(req, env, ctx, url, u) {
   if (p.startsWith('/api/cupons') || p === '/api/repasses') return await rotasCupons(req, env, u, url, registrar);
   if (p === '/api/vigia') return pode(u, 'equipe') ? json({ sites: await checarTodos() }) : erro('Só sócios.', 403);
   if (p.startsWith('/api/clube-cafe')) return await rotasClube(req, env, u, url, pode(u, 'clube'));
+  if (p.startsWith('/api/controle/')) return await rotasControle(req, env, u, url, registrar, avisar);
   if (p === '/api/inicio') return await inicio(env, url);
 
   if (p === '/api/visita' && m === 'GET') return await listarVisitas(env, url);
