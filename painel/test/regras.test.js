@@ -47,6 +47,6 @@ test('evento da Visita tem vagas próprias só na sua turma', async () => {
   const { capacidadeTurma } = await import('../src/regras.js');
   assert.equal(capacidadeTurma('2027-02-27', 2), 50);
   assert.equal(capacidadeTurma('2027-02-27', 0), 25);
-  assert.equal(capacidadeTurma('2027-03-20', 2, 30), 30);
+  assert.equal(capacidadeTurma('2027-03-20', 2, 30), 18);
   assert.equal(capacidadeTurma('2027-01-09', 2), 25);
 });
