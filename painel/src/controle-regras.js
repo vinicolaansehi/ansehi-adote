@@ -97,3 +97,16 @@ export function lerPagamentoMP(p, conta) {
     forma: pix ? 'pix' : 'cartao', ref: p.external_reference || null, descricao: String(p.description || '').slice(0, 120) || null, situacao,
   };
 }
+
+// Saldo do cashback com validade. O uso gasta primeiro o crédito que vence antes; crédito vencido some.
+export function saldoComValidade(movs, hoje) {
+  const cred = movs.filter((m) => m.tipo === 'credito').map((m) => ({ expira: m.expira, em: m.em, resta: m.valor_centavos })).sort((a, b) => a.expira.localeCompare(b.expira));
+  for (const u of movs.filter((m) => m.tipo === 'uso').sort((a, b) => a.em - b.em)) {
+    let falta = u.valor_centavos;
+    const dia = new Date(u.em - 3 * 36e5).toISOString().slice(0, 10);
+    for (const c of cred) { if (!falta) break; if (c.em > u.em || c.expira < dia) continue; const q = Math.min(falta, c.resta); c.resta -= q; falta -= q; }
+  }
+  const vivos = cred.filter((c) => c.resta > 0 && c.expira >= hoje);
+  return { saldo: vivos.reduce((s, c) => s + c.resta, 0), vence: vivos[0]?.expira || null, vence_valor: vivos.filter((c) => c.expira === vivos[0]?.expira).reduce((s, c) => s + c.resta, 0) };
+}
+export const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

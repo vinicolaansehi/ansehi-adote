@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sugerirCompra, gastoDaTurma, gastoDaAdocao, casar, linkWhats, textoPedido, fimDaTurma, gatilhoDe, lerPagamentoMP, comissaoDe } from '../src/controle-regras.js';
+import { sugerirCompra, gastoDaTurma, gastoDaAdocao, casar, linkWhats, textoPedido, fimDaTurma, gatilhoDe, lerPagamentoMP, comissaoDe, saldoComValidade } from '../src/controle-regras.js';
 
 const consumo = [
   { gatilho: 'visita', item_id: 1, por: 'adulto', qtd: 1, confirmado: 1 },
@@ -45,4 +45,12 @@ test('texto, WhatsApp, horário e Mercado Pago', () => {
   assert.equal(lerPagamentoMP(mp, '78'), null);
   assert.equal(lerPagamentoMP({ ...mp, status: 'pending' }, '77'), null);
   assert.equal(comissaoDe(19802, 10), 1980);
+});
+
+test('cashback com validade gasta primeiro o que vence antes', () => {
+  const t = Date.parse('2027-01-10T15:00:00Z'), c = (v, expira, em = t - 5 * 864e5) => ({ tipo: 'credito', valor_centavos: v, expira, em }), u = (v, em = t) => ({ tipo: 'uso', valor_centavos: v, em });
+  assert.deepEqual(saldoComValidade([c(1000, '2027-03-01'), c(500, '2027-02-01'), u(600)], '2027-01-11'), { saldo: 900, vence: '2027-03-01', vence_valor: 900 });
+  assert.equal(saldoComValidade([c(500, '2027-01-10')], '2027-01-11').saldo, 0);
+  assert.equal(saldoComValidade([c(500, '2027-01-05'), c(800, '2027-02-01'), u(300)], '2027-01-11').saldo, 500);
+  assert.equal(saldoComValidade([], '2027-01-11').vence, null);
 });

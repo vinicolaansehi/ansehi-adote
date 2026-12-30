@@ -57,3 +57,5 @@ Estoque, compras, vendas da loja, comissões, clientes e conciliação. Roda nes
 - Baixa automática: visita terminada (pessoas x consumo confirmado), adoção paga e placa de embaixador. Só para item já contado.
 - Segunda, 8h: lista de compras no aviso do celular e e-mail aos fornecedores marcados como automáticos.
 - O cashback do padrinho na loja é lançado pela própria venda: não lançar de novo na ficha do painel.
+- Cliente na venda: busca pelo nome lê reservas, adoções e loja na hora (sem importar). O vendedor vê só o nome e o final do WhatsApp.
+- Cashback de quem não é padrinho: `cli_cashback`, por WhatsApp, com validade. Só credita depois que um sócio salva a regra em Clientes. Uso só na loja por enquanto; o site da Visita não abate.

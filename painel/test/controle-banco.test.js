@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1-local.js';
-import { rotasControle, baixarVisitas, baixarAdocoes, juntarRecebimentos, conciliar, rotina8h, verEstoque } from '../src/controle.js';
+import { rotasControle, baixarVisitas, baixarAdocoes, juntarRecebimentos, conciliar, rotina8h, verEstoque, creditarVisitas, lembrarCashback } from '../src/controle.js';
 
 const ler = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-const VIS = `CREATE TABLE reservas (codigo TEXT, data TEXT, turma INTEGER, adultos INTEGER, pessoas INTEGER, nome TEXT, whatsapp TEXT, cpf TEXT, valor_centavos INTEGER, forma TEXT, parcelas INTEGER, status TEXT, criado_em INTEGER)`;
+const VIS = `CREATE TABLE reservas (codigo TEXT, data TEXT, turma INTEGER, adultos INTEGER, pessoas INTEGER, nome TEXT, whatsapp TEXT, cpf TEXT, email TEXT, valor_centavos INTEGER, forma TEXT, parcelas INTEGER, status TEXT, criado_em INTEGER)`;
 const dia = (n) => new Date(Date.now() - 3 * 36e5 + n * 864e5).toISOString().slice(0, 10);
 const socio = { id: 1, nome: 'Gustavo', perfil: 'socio' }, vend = { id: 2, nome: 'Ket', perfil: 'vendas' };
 
@@ -87,7 +87,7 @@ test('visita terminada dá baixa uma vez e se corrige; contagem posterior manda'
   const taca = id(env, 'Taça de cristal personalizada'), rolha = id(env, 'Rolha para o Marco Fundador');
   await chamar(socio, '/estoque/contagem', { itens: [{ id: taca, qtd: 100 }, { id: rolha, qtd: 100 }] });
   env.DB.db.exec('UPDATE est_itens SET contado_em = 1');
-  const res = (c, d, a, p, s = 'paga') => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,?,?,'Fulano','31988887777',NULL,25000,'pix',1,?,?)`).run(c, d, a, p, s, Date.now());
+  const res = (c, d, a, p, s = 'paga') => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,?,?,'Fulano','31988887777',NULL,NULL,25000,'pix',1,?,?)`).run(c, d, a, p, s, Date.now());
   res('A', dia(-2), 18, 21); res('B', dia(3), 10, 10); res('C', dia(-2), 9, 9, 'cancelada');
   await baixarVisitas(env); await baixarVisitas(env);
   assert.equal(await saldo(taca), 82); assert.equal(await saldo(rolha), 79);
@@ -138,4 +138,36 @@ test('segunda, 8h: e-mail automático uma vez, resto no aviso; chegou vira estoq
   assert.equal(await saldo(cf), 27);
   assert.equal((await chamar(socio, `/compras/${c.abertas[0].id}/chegou`, {})).s, 404);
   assert.equal((await chamar(socio, '/financeiro')).contas[0].valor_centavos, 120000);
+});
+
+test('cliente da visita: busca sem expor dados, ganha, usa e é lembrado do cashback', async () => {
+  const { env, chamar } = montar();
+  const res = (c, d, n, w, s = 'paga') => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,2,2,?,?,'52998224725','ana@exemplo.com',50000,'pix',1,?,?)`).run(c, d, n, w, s, Date.now());
+  res('V1', dia(0), 'Ána Souza', '31977776666'); res('V2', dia(5), 'Bia Lima', '31966665555');
+  await creditarVisitas(env);
+  assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM cli_cashback').get().n, 0); // sem regra, nada
+  assert.equal((await chamar(vend, '/clientes/regras', { visita: 5 })).s, 403);
+  assert.equal((await chamar({ ...vend, perfil: 'operacao' }, '/clientes/regras', { visita: 5 })).s, 403);
+  assert.equal((await chamar(socio, '/clientes/regras', { visita: 5, loja: 4, validade: 10, aviso: 15 })).s, 400);
+  await chamar(socio, '/clientes/regras', { visita: 5, loja: 4, validade: 10, aviso: 10, email: true });
+  await creditarVisitas(env); await creditarVisitas(env);
+  const b = await chamar(vend, '/buscar?q=ana%20so');
+  assert.equal(b.clientes.length, 1); assert.equal(b.clientes[0].hoje, true); assert.equal(b.clientes[0].cashback, 2500);
+  assert.doesNotMatch(JSON.stringify(b), /97777|529982|exemplo/);
+  assert.equal((await chamar(vend, '/buscar?q=a')).clientes.length, 0);
+  const real = globalThis.fetch, mails = [];
+  env.RESEND_API_KEY = 'x'; globalThis.fetch = async (_u, o) => { mails.push(JSON.parse(o.body)); return new Response('{}'); };
+  try { await lembrarCashback(env); await lembrarCashback(env); } finally { globalThis.fetch = real; }
+  assert.equal(mails.length, 1); assert.deepEqual(mails[0].to, ['ana@exemplo.com']);
+  assert.match((await chamar(socio, '/clientes')).clientes[0].assunto.motivo, /^cb:/);
+  const v = await chamar(vend, '/vendas', { chave: 'cb123456', ref: b.clientes[0].ref, usar_cashback: true, itens: [{ id: 1, qtd: 1 }], forma: 'pix' });
+  assert.equal(v.valor_centavos, 17500); assert.equal(v.ganhou, 700);
+  const linha = env.DB.db.prepare('SELECT cliente, whatsapp, cpf FROM loja_vendas').get();
+  assert.deepEqual({ ...linha }, { cliente: 'Ána Souza', whatsapp: '5531977776666', cpf: '52998224725' });
+  assert.equal((await chamar(vend, '/buscar?q=ana')).clientes[0].cashback, 700);
+  await chamar(socio, `/vendas/${v.codigo}/cancelar`, {});
+  assert.equal((await chamar(vend, '/buscar?q=ana')).clientes[0].cashback, 2500);
+  env.VISITA.db.exec(`UPDATE reservas SET status='cancelada' WHERE codigo='V1'`);
+  await creditarVisitas(env);
+  assert.equal(env.DB.db.prepare('SELECT COUNT(*) n FROM cli_cashback').get().n, 0);
 });

@@ -158,19 +158,20 @@ function barraVenda() {
   $('.btn', d).onclick = fecharVenda; $('#app').append(d);
 }
 function fecharVenda() {
-  chaveVenda ||= crypto.randomUUID(); venda = { forma: 'pix', parcelas: 1, desc: 0 };
+  chaveVenda ||= crypto.randomUUID(); venda = { forma: 'pix', parcelas: 1, desc: 0, cli: null, usar: false };
   const d = folha(`<h2>Fechar venda</h2><p class="sub">${PRODS.filter((p) => carrinho[p.id]).map((p) => `${carrinho[p.id]}x ${esc(p.nome)}`).join(', ')}</p>
     <div class="seg" data-s="forma"><button type="button" data-v="pix">Pix</button><button type="button" data-v="cartao">Cartão</button><button type="button" data-v="dinheiro">Dinheiro</button></div><div id="parc"></div>
-    <label>Nome do cliente<input name="cliente" autocomplete="off"></label>
-    <div class="g2"><label>WhatsApp<input name="whatsapp" inputmode="tel"></label><label>CPF<input name="cpf" inputmode="numeric"></label></div>
+    <label>Nome do cliente<input name="cliente" autocomplete="off" placeholder="Escreva o nome para buscar"></label><div id="ach"></div>
+    <div id="novo"><div class="g2"><label>WhatsApp<input name="whatsapp" inputmode="tel"></label><label>CPF<input name="cpf" inputmode="numeric"></label></div></div>
     <label class="chk"><input type="checkbox" name="aceita">O cliente aceita receber mensagens da ANSEHI no WhatsApp</label><div id="pad"></div>
     <p style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 0">Total <b id="tot" style="font:400 30px 'Faculty Glyphic',serif"></b></p>`,
   { rotulo: 'Registrar venda', faz: async (f) => {
-    const r = await ctl('vendas', { ...f, aceita: !!f.aceita, forma: venda.forma, parcelas: venda.parcelas, chave: chaveVenda, itens: Object.entries(carrinho).map(([id, qtd]) => ({ id: Number(id), qtd })) });
-    carrinho = {}; chaveVenda = null; toast(`Venda registrada: ${brl(r.valor_centavos)}`); recarregar();
+    const r = await ctl('vendas', { ...f, ref: venda.cli?.ref, usar_cashback: venda.usar, aceita: !!f.aceita, forma: venda.forma, parcelas: venda.parcelas, chave: chaveVenda, itens: Object.entries(carrinho).map(([id, qtd]) => ({ id: Number(id), qtd })) });
+    carrinho = {}; chaveVenda = null; toast(`Venda registrada: ${brl(r.valor_centavos)}${r.ganhou ? `. Cliente ganhou ${brl(r.ganhou)} de cashback` : ''}`); recarregar();
   } });
   const pinta = () => {
-    const t = Math.round(somaVenda() * (1 - venda.desc / 100));
+    let t = Math.round(somaVenda() * (1 - venda.desc / 100));
+    if (venda.usar) t -= Math.min(t, venda.cli.cashback);
     if (t <= 50000 || venda.forma !== 'cartao') venda.parcelas = 1;
     $('#tot', d).textContent = brl(t);
     $('#parc', d).innerHTML = venda.forma === 'cartao' && t > 50000 ? `<label>Parcelas sem juros</label><div class="seg">${[1, 2, 3].map((n) => `<button type="button" data-n="${n}" class="${venda.parcelas === n ? 'on' : ''}">${n}x</button>`).join('')}</div>` : '';
@@ -178,6 +179,26 @@ function fecharVenda() {
     $$('[data-v]', d).forEach((b) => { b.classList.toggle('on', b.dataset.v === venda.forma); b.setAttribute('aria-pressed', b.dataset.v === venda.forma); });
   };
   $$('[data-v]', d).forEach((b) => (b.onclick = () => { venda.forma = b.dataset.v; pinta(); }));
+  // Busca pelo nome: quem já comprou visita, adotou ou passou na loja não precisa dar os dados de novo.
+  const nome = $('[name=cliente]', d), ach = $('#ach', d);
+  const escolher = (c) => {
+    venda.cli = c; venda.usar = false; venda.desc = c?.desconto || 0; $('#novo', d).hidden = !!c; $('#pad', d).innerHTML = ''; nome.readOnly = !!c;
+    if (c) nome.value = c.nome;
+    ach.innerHTML = c ? `<div class="card" style="margin-top:8px"><div class="li"><div><b>Dados já cadastrados</b><small>WhatsApp final ${esc(c.final)}${c.desconto ? ` · padrinho, ${c.desconto}% de desconto` : ''}</small></div><button type="button" class="btn sec" id="outro">Trocar</button></div>${c.cashback ? `<div class="li"><label class="chk" style="margin:0"><input type="checkbox" id="usar">Usar ${brl(c.cashback)} de cashback${c.vence ? `, vence em ${dBR(c.vence)}` : ''}</label></div>` : ''}</div>` : '';
+    if (c) { $('#outro', d).onclick = () => { nome.value = ''; escolher(null); nome.focus(); }; const x = $('#usar', d); if (x) x.onchange = () => { venda.usar = x.checked; pinta(); }; }
+    pinta();
+  };
+  let espera;
+  nome.oninput = () => {
+    clearTimeout(espera); const q = nome.value;
+    if (q.trim().length < 2) { ach.innerHTML = ''; return; }
+    espera = setTimeout(async () => {
+      const { clientes: l } = await ctl('buscar?q=' + encodeURIComponent(q)).catch(() => ({ clientes: [] }));
+      if (venda.cli || nome.value !== q) return;
+      ach.innerHTML = l.length ? `<div class="card" style="margin-top:8px">${l.map((c, i) => `<button type="button" class="li" data-e="${i}"><div><b>${esc(c.nome)}</b><small>WhatsApp final ${esc(c.final)}${c.hoje ? '' : c.visitou ? ` · visitou em ${dBR(c.visitou)}` : ''}</small></div>${c.hoje ? '<span class="tag ok">Visita de hoje</span>' : ''}</button>`).join('')}</div>` : '';
+      $$('[data-e]', ach).forEach((b) => (b.onclick = () => escolher(l[b.dataset.e])));
+    }, 250);
+  };
   $('[name=cpf]', d).oninput = async (e) => {
     const c = e.target.value.replace(/\D/g, ''); let p = null;
     if (c.length === 11) p = (await ctl('padrinho?cpf=' + c).catch(() => ({}))).padrinho;
@@ -275,9 +296,14 @@ async function telaClientes(el) {
   const d = await ctl('clientes'), falar = d.clientes.filter((c) => c.assunto);
   const sobre = (c) => [c.adotou && 'Apadrinha videira', c.vai ? `Visita marcada: ${dBR(c.vai)}` : c.visitou && `Visitou em ${dBR(c.visitou)}`, c.loja && 'Comprou na loja'].filter(Boolean).join(' · ');
   el.innerHTML = `<h2>Para falar agora</h2><p class="sub">A mensagem já vai escrita. Você confere e envia.</p><div class="card">${falar.map((c) => `<div class="li" style="flex-wrap:wrap"><div style="flex-basis:60%"><b>${esc(c.nome)}</b><small>${sobre(c)}</small></div><div class="barra" style="padding:0"><a class="btn wa" href="${esc(c.assunto.whats)}" target="_blank" rel="noopener" data-w="${c.fone}|${c.assunto.motivo}">${esc(c.assunto.rotulo)}</a><button class="btn sec" data-p="${c.fone}">Não quer mensagens</button></div></div>`).join('') || '<p class="vazio">Ninguém na fila hoje.</p>'}</div>
+    ${EU.pode.financeiro ? `<h2>Cashback de quem não é padrinho</h2><div class="card"><button class="li" id="rg"><div><b>${d.regra ? `Visita ${nf(d.regra.visita)}% · Loja ${nf(d.regra.loja)}%` : 'Desligado'}</b><small>${d.regra ? `Vale ${d.regra.validade} dias. Lembrete ${d.regra.aviso} dias antes${d.regra.email ? ', também por e-mail' : ''}.` : 'Defina o percentual e a validade para começar.'}</small></div><span class="tag">Mudar</span></button></div>` : ''}
     <h2>Todos os clientes (${d.total})</h2><label>Buscar por nome ou telefone<input id="b" type="search"></label><div class="card" id="l" style="margin-top:12px"></div>`;
-  const pinta = () => { const q = $('#b', el).value.toLowerCase(); $('#l', el).innerHTML = d.clientes.filter((c) => !q || `${c.nome} ${c.fone}`.toLowerCase().includes(q)).slice(0, 100).map((c) => `<div class="li"><div><b>${esc(c.nome)}</b><small>${sobre(c)}</small></div><div class="v">${brl(c.total)}${c.cashback > 0 ? `<small>${brl(c.cashback)} de cashback</small>` : ''}</div></div>`).join('') || '<p class="vazio">Ninguém encontrado.</p>'; };
+  const pinta = () => { const q = $('#b', el).value.toLowerCase(); $('#l', el).innerHTML = d.clientes.filter((c) => !q || `${c.nome} ${c.fone}`.toLowerCase().includes(q)).slice(0, 100).map((c) => `<div class="li"><div><b>${esc(c.nome)}</b><small>${sobre(c)}</small></div><div class="v">${brl(c.total)}${c.cashback > 0 ? `<small>${brl(c.cashback)} de cashback${c.vence ? ` até ${dBR(c.vence)}` : ''}</small>` : ''}</div></div>`).join('') || '<p class="vazio">Ninguém encontrado.</p>'; };
   pinta(); $('#b', el).oninput = pinta;
+  const g = d.regra || {};
+  if ($('#rg', el)) $('#rg', el).onclick = () => folha(`<h2>Cashback de quem não é padrinho</h2><p class="sub">Entra no dia da visita ou na compra da loja, sobre o valor pago. Para desligar, deixe os dois percentuais em branco. Quem é padrinho segue a regra do plano.</p>
+    <div class="g2"><label>Visita, em %<input name="visita" inputmode="decimal" value="${g.visita || ''}"></label><label>Loja, em %<input name="loja" inputmode="decimal" value="${g.loja || ''}"></label><label>Vale por quantos dias<input name="validade" inputmode="numeric" value="${g.validade || ''}"></label><label>Lembrar quantos dias antes<input name="aviso" inputmode="numeric" value="${g.aviso || ''}"></label></div>
+    <label class="chk"><input type="checkbox" name="email" ${g.email ? 'checked' : ''}>Mandar o lembrete sozinho por e-mail</label>`, { rotulo: 'Salvar regra', faz: async (v) => { await ctl('clientes/regras', { ...v, email: !!v.email }); toast('Regra salva'); recarregar(); } });
   $$('[data-w]', el).forEach((a) => (a.onclick = () => { const [fone, motivo] = a.dataset.w.split('|'); ctl('clientes', { fone, motivo }).then(recarregar).catch((x) => toast(x.message)); }));
   liga(el, '[data-p]', async (b) => { await ctl('clientes', { fone: b.dataset.p, motivo: 'parar' }); toast('Não aparece mais na fila'); recarregar(); });
 }

@@ -4,7 +4,7 @@
 import { EVENTOS_VISITA, CASHBACK_PCT, cashbackDe, hojeISO, limitesMes, cpfValido } from './regras.js';
 import {
   FORMAS, DESCONTO_PADRINHO, PARCELADO_ACIMA, SAQUE_DIAS, somarDias, gatilhoDe, fimDaTurma, gastoDaTurma, gastoDaAdocao,
-  sugerirCompra, textoPedido, textoQtd, linkWhats, casar, comissaoDe, lerPagamentoMP,
+  sugerirCompra, textoPedido, textoQtd, linkWhats, casar, comissaoDe, lerPagamentoMP, saldoComValidade, semAcento,
 } from './controle-regras.js';
 
 export const URL_CONTROLE = 'https://controle.ansehi.com.br';
@@ -39,6 +39,7 @@ export async function rotasControle(req, env, u, url, registrar, avisar) {
   // Vender e carteira: todos os perfis.
   if (p === '/produtos') return json({ produtos: await todos(env.DB.prepare(`SELECT i.id, i.nome, i.categoria, i.preco_centavos, i.contado_em IS NOT NULL AS contado, COALESCE((SELECT SUM(qtd) FROM est_mov WHERE item_id = i.id),0) AS saldo FROM est_itens i WHERE i.ativo = 1 AND i.preco_centavos > 0 ORDER BY i.id`)) });
   if (p === '/padrinho') return await verPadrinho(env, url.searchParams.get('cpf'));
+  if (p === '/buscar') return await buscarCliente(env, url.searchParams.get('q'));
   if (p === '/vendas' && !post) return await listarVendas(env, u);
   if (p === '/vendas' && post) return await vender(env, u, b, log);
   if ((x = p.match(/^\/vendas\/(LOJ-[A-Z0-9]+)\/cancelar$/)) && post) return await cancelarVenda(env, u, x[1], log);
@@ -71,6 +72,7 @@ export async function rotasControle(req, env, u, url, registrar, avisar) {
 
   if (p.startsWith('/clientes')) {
     if (!pode(u, 'clientes')) return erro('Seu perfil não vê os clientes.', 403);
+    if (p === '/clientes/regras' && post) return pode(u, 'financeiro') ? await salvarRegras(env, b, log) : erro('Só sócios mudam o cashback.', 403);
     if (post) {
       const f = fone55(b.fone), motivo = txt(b.motivo, 30);
       if (!f || !motivo) return erro('Contato inválido.');
@@ -119,32 +121,41 @@ async function vender(env, u, b, log) {
   }
   if (!linhas.size) return erro('Escolha pelo menos um produto.');
   if (!FORMAS[b.forma]) return erro('Escolha a forma de pagamento.');
-  const cpf = dig(b.cpf), whatsapp = dig(b.whatsapp);
+  // Cliente achado pelo nome: os dados vêm do banco e nem passam pelo celular do vendedor.
+  const pessoa = b.ref ? (await pessoas(env)).find((c) => c.ref === String(b.ref)) : null;
+  if (b.ref && !pessoa) return erro('Cliente não encontrado. Busque de novo.');
+  const cpf = pessoa ? pessoa.cpf || '' : dig(b.cpf), whatsapp = pessoa ? pessoa.fone : dig(b.whatsapp);
   if (cpf && !cpfValido(cpf)) return erro('CPF inválido. Confira os números ou deixe em branco.');
   if (whatsapp && whatsapp.length < 10) return erro('WhatsApp incompleto. Informe com DDD ou deixe em branco.');
   const ids = [...linhas.keys()];
   const prods = await todos(env.DB.prepare(`SELECT id, nome, preco_centavos FROM est_itens WHERE ativo = 1 AND preco_centavos > 0 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids));
   if (prods.length !== ids.length) return erro('Um dos produtos saiu do cardápio. Atualize a tela.');
-  const pad = cpf ? await padrinhoDe(env, cpf) : null, desconto = pad?.desconto || 0;
+  const pad = (cpf ? await padrinhoDe(env, cpf) : null) || (pessoa?.plano ? { nome: pessoa.nome, desconto: DESCONTO_PADRINHO[pessoa.plano] || 0, cashback: 0 } : null), desconto = pad?.desconto || 0;
   const itens = prods.map((p) => ({ id: p.id, nome: p.nome, qtd: linhas.get(p.id), preco: p.preco_centavos }));
-  const bruto = itens.reduce((s, i) => s + i.qtd * i.preco, 0), valor = Math.round(bruto * (1 - desconto / 100));
+  const bruto = itens.reduce((s, i) => s + i.qtd * i.preco, 0), cheio = Math.round(bruto * (1 - desconto / 100));
+  const usado = b.usar_cashback && pessoa ? Math.min(cheio, Math.max(0, pessoa.cashback)) : 0, valor = cheio - usado;
   const parcelas = b.forma === 'cartao' ? Number(b.parcelas) || 1 : 1;
   if (![1, 2, 3].includes(parcelas)) return erro('Parcelamento em até 3 vezes.');
   if (parcelas > 1 && valor <= PARCELADO_ACIMA) return erro('O parcelamento sem juros vale acima de R$ 500.');
-  const codigo = codigoLoja(), agora = Date.now(), cliente = txt(b.cliente, 80) || pad?.nome || null;
+  const codigo = codigoLoja(), agora = Date.now(), cliente = pessoa?.nome || txt(b.cliente, 80) || pad?.nome || null, fone = fone55(whatsapp);
+  const regra = await regrasCashback(env), ganha = !pad && fone && !pessoa?.adotou && regra?.loja && !(await env.DB.prepare(`SELECT 1 AS x FROM padrinhos WHERE ativo = 1 AND whatsapp IN (?, ?)`).bind(fone, fone.slice(2)).first()) ? cashbackDe(valor, regra.loja) : 0;
   const pct = (await env.DB.prepare('SELECT loja_pct FROM fin_vendedores WHERE usuario_id = ?').bind(u.id).first())?.loja_pct ?? null;
   const st = [
-    env.DB.prepare('INSERT INTO loja_vendas (codigo, chave, itens, cliente, whatsapp, cpf, aceita, desconto_pct, valor_centavos, forma, parcelas, usuario_id, usuario, em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(codigo, chave, JSON.stringify(itens), cliente, whatsapp || null, cpf || null, b.aceita && whatsapp ? 1 : 0, desconto, valor, b.forma, parcelas, u.id, u.nome, agora),
-    env.DB.prepare(`INSERT INTO fin_recebimentos (codigo, produto, cliente, usuario_id, vendedor, valor_centavos, forma, parcelas, em, comissao_pct) VALUES (?, 'loja', ?,?,?,?,?,?,?,?)`)
-      .bind(codigo, cliente, u.id, u.nome, valor, b.forma, parcelas, agora, pct),
+    env.DB.prepare('INSERT INTO loja_vendas (codigo, chave, itens, cliente, whatsapp, cpf, aceita, cashback_usado, desconto_pct, valor_centavos, forma, parcelas, usuario_id, usuario, em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(codigo, chave, JSON.stringify(itens), cliente, whatsapp || null, cpf || null, b.aceita && whatsapp ? 1 : 0, usado, desconto, valor, b.forma, parcelas, u.id, u.nome, agora),
+    ...(valor > 0 ? [env.DB.prepare(`INSERT INTO fin_recebimentos (codigo, produto, cliente, usuario_id, vendedor, valor_centavos, forma, parcelas, em, comissao_pct) VALUES (?, 'loja', ?,?,?,?,?,?,?,?)`)
+      .bind(codigo, cliente, u.id, u.nome, valor, b.forma, parcelas, agora, pct)] : []),
     ...itens.map((i) => env.DB.prepare(`INSERT INTO est_mov (item_id, qtd, tipo, ref, usuario, em) VALUES (?, ?, 'venda', ?, ?, ?)`).bind(i.id, -i.qtd, codigo, u.nome, agora)),
   ];
   if (pad?.cashback) st.push(env.DB.prepare(`INSERT OR IGNORE INTO cashback (cpf, tipo, valor_centavos, base_centavos, pct, fonte, ref, obs, usuario, em) VALUES (?, 'credito', ?, ?, ?, 'loja', ?, 'Compra na loja', ?, ?)`)
     .bind(cpf, cashbackDe(valor, pad.cashback), valor, pad.cashback, codigo, u.nome, agora));
+  if (usado) st.push(pessoa.adotou
+    ? env.DB.prepare(`INSERT INTO cashback (cpf, tipo, valor_centavos, fonte, ref, obs, usuario, em) VALUES (?, 'uso', ?, 'uso-loja', ?, 'Usado na loja', ?, ?)`).bind(cpf, usado, codigo, u.nome, agora)
+    : env.DB.prepare(`INSERT INTO cli_cashback (fone, tipo, valor_centavos, fonte, ref, em) VALUES (?, 'uso', ?, 'loja', ?, ?)`).bind(fone, usado, codigo, agora));
+  if (ganha) st.push(env.DB.prepare(`INSERT INTO cli_cashback (fone, tipo, valor_centavos, fonte, ref, expira, em) VALUES (?, 'credito', ?, 'loja', ?, ?, ?)`).bind(fone, ganha, codigo, somarDias(hojeISO(), regra.validade), agora));
   await env.DB.batch(st);
   await log('vendeu na loja', codigo, { valor, forma: b.forma, itens: itens.map((i) => `${i.qtd}x ${i.nome}`) });
-  return json({ codigo, valor_centavos: valor });
+  return json({ codigo, valor_centavos: valor, ganhou: ganha });
 }
 
 async function listarVendas(env, u) {
@@ -166,6 +177,8 @@ async function cancelarVenda(env, u, codigo, log) {
     env.DB.prepare(`UPDATE fin_recebimentos SET situacao = 'cancelado', comissao_centavos = 0 WHERE codigo = ?`).bind(codigo),
     ...JSON.parse(v.itens).map((i) => env.DB.prepare(`INSERT OR IGNORE INTO est_mov (item_id, qtd, tipo, ref, usuario, em) VALUES (?, ?, 'estorno', ?, ?, ?)`).bind(i.id, i.qtd, codigo, u.nome, agora)),
     env.DB.prepare(`INSERT OR IGNORE INTO cashback (cpf, tipo, valor_centavos, fonte, ref, obs, usuario, em) SELECT cpf, 'uso', valor_centavos, 'estorno-loja', ref, 'Compra cancelada', ?, ? FROM cashback WHERE fonte = 'loja' AND ref = ?`).bind(u.nome, agora, codigo),
+    env.DB.prepare(`INSERT OR IGNORE INTO cashback (cpf, tipo, valor_centavos, fonte, ref, obs, usuario, em) SELECT cpf, 'credito', valor_centavos, 'estorno-uso', ref, 'Compra cancelada', ?, ? FROM cashback WHERE fonte = 'uso-loja' AND ref = ?`).bind(u.nome, agora, codigo),
+    env.DB.prepare(`DELETE FROM cli_cashback WHERE fonte = 'loja' AND ref = ?`).bind(codigo),
   ]);
   await log('cancelou venda da loja', codigo, { valor: v.valor_centavos });
   return json({ ok: true });
@@ -343,45 +356,115 @@ async function cancelarCompra(env, id, log) {
 // ---------- Clientes ----------
 // Junta reservas pagas, adoções pagas e vendas da loja pelo WhatsApp. Cada pessoa aparece com um próximo assunto.
 
-export async function clientes(env) {
+async function regrasCashback(env) {
+  try { const r = JSON.parse(await cfg(env, 'cashback_cliente', 'null')); return r?.validade ? r : null; } catch { return null; }
+}
+async function salvarRegras(env, b, log) {
+  const visita = num(b.visita) || 0, loja = num(b.loja) || 0, validade = num(b.validade), aviso = num(b.aviso);
+  const antes = await regrasCashback(env);
+  if (!visita && !loja) { await env.DB.prepare(`DELETE FROM config WHERE chave = 'cashback_cliente'`).run(); await log('desligou o cashback de clientes'); return json({ ok: true }); }
+  if (visita < 0 || loja < 0 || visita > 50 || loja > 50) return erro('O cashback vai de 0 a 50%.');
+  if (!Number.isInteger(validade) || validade < 1 || validade > 730) return erro('Informe a validade em dias.');
+  if (!Number.isInteger(aviso) || aviso < 1 || aviso > validade) return erro('O lembrete precisa sair antes de o cashback vencer.');
+  const r = { visita, loja, validade, aviso, email: !!b.email, desde: antes?.desde || hojeISO() };
+  await env.DB.prepare(`INSERT OR REPLACE INTO config (chave, valor) VALUES ('cashback_cliente', ?)`).bind(JSON.stringify(r)).run();
+  await log('mudou o cashback de clientes', null, r);
+  return json({ ok: true });
+}
+
+// Uma linha por WhatsApp, juntando visita, adoção e loja. Nada é copiado: é sempre a leitura do que já existe.
+async function pessoas(env) {
   const hoje = hojeISO();
-  const [vis, ado, loj, pads, cash, falados] = await Promise.all([
-    env.VISITA.prepare(`SELECT nome, whatsapp, cpf, data, valor_centavos, criado_em AS em FROM reservas WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
-    env.ADOTE.prepare(`SELECT nome, whatsapp, cpf, valor_centavos, criado_em AS em FROM pedidos WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
-    env.DB.prepare(`SELECT cliente AS nome, whatsapp, cpf, valor_centavos, em, aceita FROM loja_vendas WHERE situacao = 'feita' AND whatsapp IS NOT NULL ORDER BY em DESC LIMIT 3000`).all(),
-    todos(env.DB.prepare('SELECT nome, whatsapp, cpf FROM padrinhos WHERE ativo = 1')),
+  const [vis, ado, loj, pads, cash, cli] = await Promise.all([
+    env.VISITA.prepare(`SELECT codigo, nome, whatsapp, cpf, email, data, valor_centavos, criado_em AS em FROM reservas WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
+    env.ADOTE.prepare(`SELECT codigo, nome, whatsapp, cpf, email, valor_centavos, criado_em AS em FROM pedidos WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
+    env.DB.prepare(`SELECT codigo, cliente AS nome, whatsapp, cpf, valor_centavos, em, aceita FROM loja_vendas WHERE situacao = 'feita' AND whatsapp IS NOT NULL ORDER BY em DESC LIMIT 3000`).all(),
+    todos(env.DB.prepare('SELECT id, nome, whatsapp, cpf, email, plano FROM padrinhos WHERE ativo = 1')),
     todos(env.DB.prepare(`SELECT cpf, SUM(CASE tipo WHEN 'credito' THEN valor_centavos ELSE -valor_centavos END) AS saldo FROM cashback GROUP BY cpf`)),
-    todos(env.DB.prepare('SELECT * FROM cli_contatos')),
+    todos(env.DB.prepare('SELECT * FROM cli_cashback')),
   ]);
   const m = new Map();
-  const por = (r) => {
+  const por = (r, ref) => {
     const f = fone55(r.whatsapp);
     if (!f) return null;
-    if (!m.has(f)) m.set(f, { fone: f, nome: r.nome, cpf: null, total: 0, compras: 0, ultima: 0, visitou: null, vai: null, adotou: false, loja: false, aceita: false });
+    if (!m.has(f)) m.set(f, { ref, fone: f, nome: r.nome, cpf: null, email: null, total: 0, compras: 0, ultima: 0, visitou: null, vai: null, plano: null, adotou: false, loja: false, aceita: false });
     const c = m.get(f);
-    c.nome = c.nome || r.nome; c.cpf = c.cpf || r.cpf || null;
+    c.nome = c.nome || r.nome; c.cpf = c.cpf || r.cpf || null; c.email = c.email || r.email || null;
     return c;
   };
-  const somar = (r, extra) => { const c = por(r); if (!c) return; if (r.valor_centavos) { c.total += r.valor_centavos; c.compras++; } c.ultima = Math.max(c.ultima, r.em); extra(c); };
-  vis.results.forEach((r) => somar(r, (c) => { if (r.data < hoje) c.visitou = c.visitou > r.data ? c.visitou : r.data; else c.vai = r.data; }));
-  ado.results.forEach((r) => somar(r, (c) => { c.adotou = true; }));
+  const somar = (r, extra) => { const c = por(r, r.codigo); if (!c) return; if (r.valor_centavos) { c.total += r.valor_centavos; c.compras++; } c.ultima = Math.max(c.ultima, r.em); extra(c); };
+  vis.results.forEach((r) => somar(r, (c) => { if (r.data <= hoje) c.visitou = c.visitou > r.data ? c.visitou : r.data; else c.vai = c.vai && c.vai < r.data ? c.vai : r.data; }));
+  ado.results.forEach((r) => somar(r, () => {}));
   loj.results.forEach((r) => somar(r, (c) => { c.loja = true; if (r.aceita) c.aceita = true; }));
-  pads.forEach((r) => { const c = por(r); if (c) c.adotou = true; });
-  const saldo = new Map(cash.map((r) => [r.cpf, r.saldo]));
+  pads.forEach((r) => { const c = por(r, 'P' + r.id); if (!c) return; c.adotou = true; if (!c.plano || DESCONTO_PADRINHO[r.plano] > DESCONTO_PADRINHO[c.plano]) c.plano = r.plano; });
+  const saldo = new Map(cash.map((r) => [r.cpf, r.saldo])), mov = Map.groupBy(cli, (r) => r.fone);
+  for (const c of m.values()) {
+    const s = c.adotou ? { saldo: saldo.get(c.cpf) || 0, vence: null, vence_valor: 0 } : saldoComValidade(mov.get(c.fone) || [], hoje);
+    c.cashback = s.saldo; c.vence = s.vence; c.vence_valor = s.vence_valor;
+  }
+  return [...m.values()];
+}
+
+// Busca para a venda: devolve só o necessário para reconhecer a pessoa. Quem está na visita de hoje aparece primeiro.
+async function buscarCliente(env, q) {
+  const termos = semAcento(q).split(/\s+/).filter(Boolean), hoje = hojeISO();
+  if (termos.join('').length < 2) return json({ clientes: [] });
+  const l = (await pessoas(env)).filter((c) => { const n = semAcento(c.nome).split(/\s+/); return termos.every((t) => n.some((p) => p.startsWith(t))); })
+    .sort((a, b) => (b.visitou === hoje) - (a.visitou === hoje) || b.ultima - a.ultima).slice(0, 8);
+  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, cashback: Math.max(0, c.cashback), vence: c.vence })) });
+}
+
+const dBR = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+export async function clientes(env) {
+  const hoje = hojeISO(), [gente, falados, regra] = await Promise.all([pessoas(env), todos(env.DB.prepare('SELECT * FROM cli_contatos')), regrasCashback(env)]);
   const feito = new Map();
   falados.forEach((f) => feito.set(f.fone, { ...(feito.get(f.fone) || {}), [f.motivo]: f.em }));
-  const lista = [...m.values()].map((c) => {
-    const ja = feito.get(c.fone) || {}, nome = String(c.nome || '').trim().split(/\s+/)[0] || '', cb = c.adotou ? saldo.get(c.cpf) || 0 : 0;
+  const lista = gente.map((c) => {
+    const ja = feito.get(c.fone) || {}, nome = String(c.nome || '').trim().split(/\s+/)[0] || '';
     const oi = `Olá${nome ? ', ' + nome : ''}! Aqui é da Vinícola ANSEHI. `;
     const opcoes = [
-      c.visitou && c.visitou >= somarDias(hoje, -30) && ['pos_visita', 'Agradecer a visita', oi + 'Foi muito bom receber você na Visita Fundadora! Se puder, conta para a gente o que achou. E se quiser acompanhar o vinhedo de perto, dá para apadrinhar uma videira: https://adote.ansehi.com.br'],
-      cb > 0 && ['cashback', `Lembrar do cashback (${brl(cb)})`, oi + `Você tem ${brl(cb)} de cashback do Adote uma Videira para usar na próxima compra. Quer aproveitar?`],
+      c.vence && regra && c.vence <= somarDias(hoje, regra.aviso) && ['cb:' + c.vence, `Cashback vence em ${dBR(c.vence)}`, oi + `O seu cashback de ${brl(c.vence_valor)} vence em ${dBR(c.vence)}. Que tal aproveitar antes disso? É só responder por aqui.`],
+      c.visitou && c.visitou < hoje && c.visitou >= somarDias(hoje, -30) && ['pos_visita', 'Agradecer a visita', oi + 'Foi muito bom receber você na Visita Fundadora! Se puder, conta para a gente o que achou.' + (c.adotou ? '' : ' E se quiser acompanhar o vinhedo de perto, dá para apadrinhar uma videira: https://adote.ansehi.com.br')],
+      c.adotou && c.cashback > 0 && ['cashback', `Lembrar do cashback (${brl(c.cashback)})`, oi + `Você tem ${brl(c.cashback)} de cashback do Adote uma Videira para usar na próxima compra. Quer aproveitar?`],
       c.loja && c.aceita && !c.visitou && !c.vai && ['convite_visita', 'Convidar para a visita', oi + 'Obrigado por levar um pouco da ANSEHI para casa! Que tal conhecer o vinhedo de perto na Visita Fundadora? As datas estão em https://visita.ansehi.com.br'],
     ].filter(Boolean);
     const prox = ja.parar ? null : opcoes.find(([k]) => !(ja[k] > Date.now() - 60 * 864e5));
-    return { fone: c.fone, nome: c.nome, total: c.total, compras: c.compras, ultima: c.ultima, visitou: c.visitou, vai: c.vai, adotou: c.adotou, loja: c.loja, cashback: cb, parar: !!ja.parar, assunto: prox ? { motivo: prox[0], rotulo: prox[1], whats: linkWhats(c.fone, prox[2]) } : null };
+    return { fone: c.fone, nome: c.nome, email: c.email, total: c.total, compras: c.compras, ultima: c.ultima, visitou: c.visitou, vai: c.vai, adotou: c.adotou, loja: c.loja, cashback: Math.max(0, c.cashback), vence: c.vence, vence_valor: c.vence_valor, parar: !!ja.parar, email_enviado: !!ja['em:' + c.vence],
+      assunto: prox ? { motivo: prox[0], rotulo: prox[1], whats: linkWhats(c.fone, prox[2]) } : null };
   }).sort((a, b) => !!b.assunto - !!a.assunto || b.ultima - a.ultima);
-  return { clientes: lista.slice(0, 500), total: lista.length, para_falar: lista.filter((c) => c.assunto).length };
+  return { clientes: lista.slice(0, 500), total: lista.length, para_falar: lista.filter((c) => c.assunto).length, regra };
+}
+
+// Crédito da visita: entra no dia da visita, sobre o valor pago, para quem não é padrinho. Só visitas a partir do dia em que a regra foi salva.
+export async function creditarVisitas(env) {
+  const r = await regrasCashback(env), hoje = hojeISO();
+  if (!r) return;
+  const de = r.desde > somarDias(hoje, -7) ? r.desde : somarDias(hoje, -7);
+  const { results } = await env.VISITA.prepare(`SELECT codigo, whatsapp, cpf, data, valor_centavos, status FROM reservas WHERE status IN ('paga','cancelada') AND valor_centavos > 0 AND whatsapp IS NOT NULL AND data BETWEEN ? AND ?`).bind(de, hoje).all();
+  const pads = await todos(env.DB.prepare('SELECT cpf, whatsapp FROM padrinhos WHERE ativo = 1')), pc = new Set(pads.map((p) => p.cpf).filter(Boolean)), pf = new Set(pads.map((p) => fone55(p.whatsapp)).filter(Boolean)), st = [];
+  for (const v of results) {
+    const f = fone55(v.whatsapp);
+    if (v.status === 'cancelada') st.push(env.DB.prepare(`DELETE FROM cli_cashback WHERE tipo = 'credito' AND fonte = 'visita' AND ref = ?`).bind(v.codigo));
+    else if (r.visita && f && !pc.has(v.cpf) && !pf.has(f)) st.push(env.DB.prepare(`INSERT OR IGNORE INTO cli_cashback (fone, tipo, valor_centavos, fonte, ref, expira, em) VALUES (?, 'credito', ?, 'visita', ?, ?, ?)`).bind(f, cashbackDe(v.valor_centavos, r.visita), v.codigo, somarDias(v.data, r.validade), Date.now()));
+  }
+  await lote(env, st);
+}
+
+// Lembrete por e-mail, uma vez por vencimento, se o sócio ligou essa opção nas regras.
+export async function lembrarCashback(env) {
+  const { clientes: l, regra } = await clientes(env);
+  if (!regra?.email || !env.RESEND_API_KEY) return 0;
+  const ate = somarDias(hojeISO(), regra.aviso);
+  let n = 0;
+  for (const c of l.filter((y) => y.email && y.vence && y.vence <= ate && !y.parar && !y.email_enviado).slice(0, 40)) {
+    const texto = `Olá, ${String(c.nome || '').trim().split(/\s+/)[0]}!\n\nO seu cashback de ${brl(c.vence_valor)} na Vinícola ANSEHI vence em ${dBR(c.vence)}.\n\nPara usar, responda a este e-mail ou fale com a gente no WhatsApp (31) 99832-2656.\n\nVinícola ANSEHI\n\nSe não quiser mais receber lembretes, responda PARAR.`;
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json', 'idempotency-key': `cb-${c.fone}-${c.vence}` },
+      body: JSON.stringify({ from: 'Vinícola ANSEHI <visita@ansehi.com.br>', to: [c.email], reply_to: 'vinicolaansehi@gmail.com', subject: `Seu cashback vence em ${dBR(c.vence)}`, text: texto }) }).catch(() => null);
+    if (!r?.ok) { console.error('lembrete cashback', r?.status); continue; }
+    await env.DB.prepare('INSERT OR REPLACE INTO cli_contatos (fone, motivo, usuario, em) VALUES (?,?,?,?)').bind(c.fone, 'em:' + c.vence, 'Automático', Date.now()).run();
+    n++;
+  }
+  return n;
 }
 
 // ---------- Financeiro ----------
@@ -552,6 +635,7 @@ export async function rotina8h(env, avisar, agora = Date.now()) {
   if (br.getUTCHours() < 8 || br.getUTCHours() > 20) return;
   if (await env.DB.prepare('SELECT 1 AS x FROM avisos_enviados WHERE codigo = ?').bind('controle8h:' + dia).first()) return;
   if (!(await uma(env, 'controle8h:' + dia))) return;
+  await lembrarCashback(env).catch((e) => console.error('lembrete', e));
   const vencem = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(valor_centavos) AS v FROM fin_contas WHERE pago_em IS NULL AND vencimento <= ?').bind(dia).first();
   if (vencem.n) await avisar(env, ['socio'], { titulo: 'Contas para pagar hoje', corpo: `${vencem.n} conta(s), total de ${brl(vencem.v)}.`, tag: 'contas', url: URL_CONTROLE + '/#financeiro' });
   if (br.getUTCDay() !== 1) {
@@ -574,5 +658,5 @@ export async function rotina8h(env, avisar, agora = Date.now()) {
 
 export async function cronControle(env, avisar) {
   // Cada parte é independente: se uma falhar, as outras seguem.
-  for (const f of [baixarVisitas, baixarAdocoes, juntarRecebimentos, conciliar, (e) => rotina8h(e, avisar)]) try { await f(env); } catch (e) { console.error('controle', f.name, e); }
+  for (const f of [baixarVisitas, baixarAdocoes, juntarRecebimentos, creditarVisitas, conciliar, (e) => rotina8h(e, avisar)]) try { await f(env); } catch (e) { console.error('controle', f.name, e); }
 }
