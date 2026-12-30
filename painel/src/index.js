@@ -69,7 +69,7 @@ export default {
     }
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env), vigiarSites(env)]));
+    ctx.waitUntil(Promise.allSettled([sincronizar(env, true), avisarVendas(env), avisarRetornos(env), semearMateriais(env), avisarAbandonos(env), avisarCupomEmAlta(env), vigiarSites(env), confirmarLancadas(env)]));
   },
 };
 
@@ -392,7 +392,33 @@ async function lancarVisita(env, u, b) {
   await env.DB.prepare('INSERT INTO lancamentos (codigo, produto, usuario_id, usuario, canal, em) VALUES (?,?,?,?,?,?)').bind(codigo, 'visita', u.id, u.nome, canal, agora).run();
   await registrar(env, u, 'lançou visita', codigo, { data, turma: TURMAS[turma], pessoas, valor, forma, canal });
   if (cpf) await sincronizar(env, true);
-  return json({ codigo });
+  let enviado = false;
+  if (email) {
+    enviado = await enviarConfirmacao(codigo, email);
+    if (enviado) await env.DB.prepare('INSERT OR IGNORE INTO avisos_enviados (codigo, em) VALUES (?, ?)').bind('email:' + codigo, Date.now()).run();
+  }
+  return json({ codigo, email: enviado, tem_email: !!email });
+}
+
+// E-mail de confirmação da Visita Fundadora: quem manda é o site (visita.ansehi.com.br), com o mesmo modelo das compras.
+async function enviarConfirmacao(codigo, email) {
+  const resp = await fetch(`https://visita.ansehi.com.br/api/reservas/${codigo}/reenviar`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, tipo: 'confirmacao' }),
+  }).catch(() => null);
+  return !!resp?.ok;
+}
+
+// Rede de segurança (cron): toda visita lançada pela equipe (venda ou cortesia) com e-mail e data futura
+// recebe a confirmação uma vez. Cobre envios que falharam na hora e lançamentos feitos antes desta regra.
+async function confirmarLancadas(env) {
+  const { results } = await env.DB.prepare(`SELECT l.codigo FROM lancamentos l LEFT JOIN avisos_enviados a ON a.codigo = 'email:' || l.codigo
+    WHERE l.produto = 'visita' AND a.codigo IS NULL AND l.em > ? ORDER BY l.em LIMIT 10`).bind(Date.now() - 14 * 864e5).all();
+  for (const { codigo } of results) {
+    const r = await env.VISITA.prepare('SELECT email, data, status FROM reservas WHERE codigo = ?').bind(codigo).first();
+    const marcar = () => env.DB.prepare('INSERT OR IGNORE INTO avisos_enviados (codigo, em) VALUES (?, ?)').bind('email:' + codigo, Date.now()).run();
+    if (!r || r.status !== 'paga' || !r.email || r.data < hojeISO()) { await marcar(); continue; }
+    if (await enviarConfirmacao(codigo, r.email)) await marcar();
+  }
 }
 
 async function cancelarVisita(env, u, codigo) {
@@ -421,13 +447,7 @@ async function remarcarVisita(env, u, codigo, b) {
     .bind(data, turma, codigo, forcar ? 1 : 0, data, turma, codigo, agora, atual.pessoas, cap).run();
   if (!r.meta.changes) return erro(pode(u, 'cancelar') ? 'Não há vagas suficientes nessa turma. Marque "remarcar mesmo sem vaga" para forçar.' : 'Não há vagas suficientes nessa turma. Fale com um sócio.', 409);
   await registrar(env, u, 'remarcou visita', codigo, { de: `${atual.data} ${TURMAS[atual.turma]}`, para: `${data} ${TURMAS[turma]}` });
-  let email = false;
-  if (b.avisar !== false && atual.email) {
-    const resp = await fetch(`https://visita.ansehi.com.br/api/reservas/${codigo}/reenviar`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: atual.email, tipo: 'confirmacao' }),
-    }).catch(() => null);
-    email = !!resp?.ok;
-  }
+  const email = b.avisar !== false && atual.email ? await enviarConfirmacao(codigo, atual.email) : false;
   return json({ ok: true, email, tem_email: !!atual.email });
 }
 

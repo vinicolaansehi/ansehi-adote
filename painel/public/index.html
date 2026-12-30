@@ -626,7 +626,7 @@ function formVisita() {
     const b = Object.fromEntries(['data', 'turma', 'adultos', 'jovens', 'criancas', 'nome', 'whatsapp', 'cpf', 'email', 'forma', 'valor', 'canal', 'obs'].map((k) => [k, f.get(k)]));
     b.forcar = f.get('forcar') === 'on';
     const r = await api('visita', { method: 'POST', body: b });
-    toast(`Visita lançada: ${r.codigo}`); location.hash = 'visita'; rotear();
+    toast(`Visita lançada: ${r.codigo}.` + (r.email ? ' E-mail de confirmação enviado.' : r.tem_email ? ' O e-mail sai em até 1 minuto.' : ' Sem e-mail: avise pelo WhatsApp.')); location.hash = 'visita'; rotear();
   });
 }
 
