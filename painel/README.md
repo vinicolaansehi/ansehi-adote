@@ -58,5 +58,5 @@ Estoque, compras, vendas da loja, comissões, clientes e conciliação. Roda nes
 - Segunda, 8h: lista de compras no aviso do celular e e-mail aos fornecedores marcados como automáticos.
 - O cashback do padrinho na loja é lançado pela própria venda: não lançar de novo na ficha do painel.
 - Cliente na venda: busca pelo nome lê reservas, adoções e loja na hora (sem importar). O vendedor vê só o nome e o final do WhatsApp.
-- Crédito da visita: R$ 25 por adulto (`CREDITO_VISITA`), só na loja e só no dia da visita, também para cortesia e padrinho; eventos ficam de fora. Calculado da reserva menos `loja_vendas.visita_usado`, sem cron. Não dá troco e vence no fim do dia.
+- Crédito da visita: R$ 25 por adulto (`CREDITO_VISITA`), só na loja, só no dia da visita e só em compra acima de R$ 120 (`CREDITO_MINIMO`), um por compra (não soma), também para cortesia e padrinho; eventos ficam de fora. Calculado da reserva menos `loja_vendas.visita_usado`, sem cron. Vence no fim do dia.
 - Cashback de quem não é padrinho: `cli_cashback`, por WhatsApp, com validade. Só credita depois que um sócio salva a regra em Clientes. Uso só na loja por enquanto; o site da Visita não abate.
