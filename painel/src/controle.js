@@ -379,7 +379,7 @@ async function salvarRegras(env, b, log) {
 async function pessoas(env) {
   const hoje = hojeISO();
   const [vis, ado, loj, pads, cash, cli] = await Promise.all([
-    env.VISITA.prepare(`SELECT codigo, nome, whatsapp, cpf, email, data, turma, pessoas, valor_centavos, criado_em AS em FROM reservas WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
+    env.VISITA.prepare(`SELECT codigo, nome, whatsapp, cpf, email, data, turma, adultos, valor_centavos, criado_em AS em FROM reservas WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
     env.ADOTE.prepare(`SELECT codigo, nome, whatsapp, cpf, email, valor_centavos, criado_em AS em FROM pedidos WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
     env.DB.prepare(`SELECT codigo, cliente AS nome, whatsapp, cpf, valor_centavos, em, aceita, visita_usado FROM loja_vendas WHERE situacao = 'feita' AND whatsapp IS NOT NULL ORDER BY em DESC LIMIT 3000`).all(),
     todos(env.DB.prepare('SELECT id, nome, whatsapp, cpf, email, plano FROM padrinhos WHERE ativo = 1')),
@@ -397,8 +397,8 @@ async function pessoas(env) {
   };
   const somar = (r, extra) => { const c = por(r, r.codigo); if (!c) return; if (r.valor_centavos) { c.total += r.valor_centavos; c.compras++; } c.ultima = Math.max(c.ultima, r.em); extra(c); };
   vis.results.forEach((r) => somar(r, (c) => { if (r.data <= hoje) c.visitou = c.visitou > r.data ? c.visitou : r.data; else c.vai = c.vai && c.vai < r.data ? c.vai : r.data; }));
-  // Crédito do dia: R$ 25 por pessoa das reservas de hoje (cortesia também, evento não), menos o que já foi usado hoje.
-  vis.results.filter((r) => r.data === hoje && EVENTOS_VISITA[hoje]?.turma !== r.turma).forEach((r) => { const c = por(r, r.codigo); if (c) c.credito += r.pessoas * CREDITO_VISITA; });
+  // Crédito do dia: R$ 25 por adulto das reservas de hoje (cortesia também, evento não), menos o que já foi usado hoje.
+  vis.results.filter((r) => r.data === hoje && EVENTOS_VISITA[hoje]?.turma !== r.turma).forEach((r) => { const c = por(r, r.codigo); if (c) c.credito += r.adultos * CREDITO_VISITA; });
   ado.results.forEach((r) => somar(r, () => {}));
   loj.results.forEach((r) => somar(r, (c) => { c.loja = true; if (r.aceita) c.aceita = true; if (hojeISO(r.em) === hoje) c.credito = Math.max(0, c.credito - r.visita_usado); }));
   pads.forEach((r) => { const c = por(r, 'P' + r.id); if (!c) return; c.adotou = true; if (!c.plano || DESCONTO_PADRINHO[r.plano] > DESCONTO_PADRINHO[c.plano]) c.plano = r.plano; });

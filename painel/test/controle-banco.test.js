@@ -140,9 +140,9 @@ test('segunda, 8h: e-mail automático uma vez, resto no aviso; chegou vira estoq
   assert.equal((await chamar(socio, '/financeiro')).contas[0].valor_centavos, 120000);
 });
 
-test('crédito da visita: R$ 25 por pessoa, só hoje, sem passar do saldo; cancelar devolve; evento e outro dia não têm', async () => {
+test('crédito da visita: R$ 25 por adulto (criança não), só hoje, sem passar do saldo; cancelar devolve; evento e outro dia não têm', async () => {
   const { env, chamar } = montar();
-  const res = (c, d, p, n, w, v = 50000, s = 'paga') => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,?,?,?,?,NULL,NULL,?,'pix',1,?,?)`).run(c, d, p, p, n, w, v, s, Date.now());
+  const res = (c, d, p, n, w, v = 50000, s = 'paga') => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,?,?,?,?,NULL,NULL,?,'pix',1,?,?)`).run(c, d, p, p + 2, n, w, v, s, Date.now());
   res('V1', dia(0), 3, 'Ána Souza', '31977776666'); res('V2', dia(1), 2, 'Bia Lima', '31966665555'); res('V3', dia(-1), 2, 'Caio Reis', '31955554444'); res('V4', dia(0), 1, 'Davi Cortesia', '31944443333', 0);
   const de = async (q) => (await chamar(vend, '/buscar?q=' + q)).clientes[0], preco = env.DB.db.prepare('SELECT preco_centavos p FROM est_itens WHERE id = 1').get().p;
   const vende = (chave, ref, x) => chamar(vend, '/vendas', { chave, ref, itens: [{ id: 1, qtd: 1 }], forma: 'pix', ...x });
