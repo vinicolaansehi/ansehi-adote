@@ -6,6 +6,7 @@ export const FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' };
 export const DESCONTO_PADRINHO = { ess: 10, sel: 15, res: 15, duo: 25 }; // doc 02, seção 3
 export const PARCELADO_ACIMA = 50000; // 3x sem juros acima de R$ 500 (cardápio)
 export const SAQUE_DIAS = 2;
+export const CREDITO_VISITA = 2500; // por pessoa da reserva, só na loja física e só no dia da visita (Gustavo, 01/01/2027)
 
 const dig = (s) => String(s || '').replace(/\D/g, '');
 const arred = (n) => Math.round(n * 1000) / 1000;

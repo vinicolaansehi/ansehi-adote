@@ -3,7 +3,7 @@
 
 import { EVENTOS_VISITA, CASHBACK_PCT, cashbackDe, hojeISO, limitesMes, cpfValido } from './regras.js';
 import {
-  FORMAS, DESCONTO_PADRINHO, PARCELADO_ACIMA, SAQUE_DIAS, somarDias, gatilhoDe, fimDaTurma, gastoDaTurma, gastoDaAdocao,
+  FORMAS, DESCONTO_PADRINHO, PARCELADO_ACIMA, SAQUE_DIAS, CREDITO_VISITA, somarDias, gatilhoDe, fimDaTurma, gastoDaTurma, gastoDaAdocao,
   sugerirCompra, textoPedido, textoQtd, linkWhats, casar, comissaoDe, lerPagamentoMP, saldoComValidade, semAcento,
 } from './controle-regras.js';
 
@@ -133,7 +133,11 @@ async function vender(env, u, b, log) {
   const pad = (cpf ? await padrinhoDe(env, cpf) : null) || (pessoa?.plano ? { nome: pessoa.nome, desconto: DESCONTO_PADRINHO[pessoa.plano] || 0, cashback: 0 } : null), desconto = pad?.desconto || 0;
   const itens = prods.map((p) => ({ id: p.id, nome: p.nome, qtd: linhas.get(p.id), preco: p.preco_centavos }));
   const bruto = itens.reduce((s, i) => s + i.qtd * i.preco, 0), cheio = Math.round(bruto * (1 - desconto / 100));
-  const usado = b.usar_cashback && pessoa ? Math.min(cheio, Math.max(0, pessoa.cashback)) : 0, valor = cheio - usado;
+  // Primeiro o crédito do dia da visita (vence hoje), depois o cashback.
+  const quantos = Number(b.credito_pessoas) || 0;
+  if (!Number.isInteger(quantos) || quantos < 0) return erro('Quantidade de pessoas inválida.');
+  const daVisita = pessoa ? Math.min(cheio, pessoa.credito, quantos * CREDITO_VISITA) : 0;
+  const usado = b.usar_cashback && pessoa ? Math.min(cheio - daVisita, Math.max(0, pessoa.cashback)) : 0, valor = cheio - daVisita - usado;
   const parcelas = b.forma === 'cartao' ? Number(b.parcelas) || 1 : 1;
   if (![1, 2, 3].includes(parcelas)) return erro('Parcelamento em até 3 vezes.');
   if (parcelas > 1 && valor <= PARCELADO_ACIMA) return erro('O parcelamento sem juros vale acima de R$ 500.');
@@ -141,8 +145,8 @@ async function vender(env, u, b, log) {
   const regra = await regrasCashback(env), ganha = !pad && fone && !pessoa?.adotou && regra?.loja && !(await env.DB.prepare(`SELECT 1 AS x FROM padrinhos WHERE ativo = 1 AND whatsapp IN (?, ?)`).bind(fone, fone.slice(2)).first()) ? cashbackDe(valor, regra.loja) : 0;
   const pct = (await env.DB.prepare('SELECT loja_pct FROM fin_vendedores WHERE usuario_id = ?').bind(u.id).first())?.loja_pct ?? null;
   const st = [
-    env.DB.prepare('INSERT INTO loja_vendas (codigo, chave, itens, cliente, whatsapp, cpf, aceita, cashback_usado, desconto_pct, valor_centavos, forma, parcelas, usuario_id, usuario, em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-      .bind(codigo, chave, JSON.stringify(itens), cliente, whatsapp || null, cpf || null, b.aceita && whatsapp ? 1 : 0, usado, desconto, valor, b.forma, parcelas, u.id, u.nome, agora),
+    env.DB.prepare('INSERT INTO loja_vendas (codigo, chave, itens, cliente, whatsapp, cpf, aceita, cashback_usado, visita_usado, desconto_pct, valor_centavos, forma, parcelas, usuario_id, usuario, em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(codigo, chave, JSON.stringify(itens), cliente, whatsapp || null, cpf || null, b.aceita && whatsapp ? 1 : 0, usado, daVisita, desconto, valor, b.forma, parcelas, u.id, u.nome, agora),
     ...(valor > 0 ? [env.DB.prepare(`INSERT INTO fin_recebimentos (codigo, produto, cliente, usuario_id, vendedor, valor_centavos, forma, parcelas, em, comissao_pct) VALUES (?, 'loja', ?,?,?,?,?,?,?,?)`)
       .bind(codigo, cliente, u.id, u.nome, valor, b.forma, parcelas, agora, pct)] : []),
     ...itens.map((i) => env.DB.prepare(`INSERT INTO est_mov (item_id, qtd, tipo, ref, usuario, em) VALUES (?, ?, 'venda', ?, ?, ?)`).bind(i.id, -i.qtd, codigo, u.nome, agora)),
@@ -360,13 +364,12 @@ async function regrasCashback(env) {
   try { const r = JSON.parse(await cfg(env, 'cashback_cliente', 'null')); return r?.validade ? r : null; } catch { return null; }
 }
 async function salvarRegras(env, b, log) {
-  const visita = num(b.visita) || 0, loja = num(b.loja) || 0, validade = num(b.validade), aviso = num(b.aviso);
-  const antes = await regrasCashback(env);
-  if (!visita && !loja) { await env.DB.prepare(`DELETE FROM config WHERE chave = 'cashback_cliente'`).run(); await log('desligou o cashback de clientes'); return json({ ok: true }); }
-  if (visita < 0 || loja < 0 || visita > 50 || loja > 50) return erro('O cashback vai de 0 a 50%.');
+  const loja = num(b.loja) || 0, validade = num(b.validade), aviso = num(b.aviso);
+  if (!loja) { await env.DB.prepare(`DELETE FROM config WHERE chave = 'cashback_cliente'`).run(); await log('desligou o cashback de clientes'); return json({ ok: true }); }
+  if (loja < 0 || loja > 50) return erro('O cashback vai de 0 a 50%.');
   if (!Number.isInteger(validade) || validade < 1 || validade > 730) return erro('Informe a validade em dias.');
   if (!Number.isInteger(aviso) || aviso < 1 || aviso > validade) return erro('O lembrete precisa sair antes de o cashback vencer.');
-  const r = { visita, loja, validade, aviso, email: !!b.email, desde: antes?.desde || hojeISO() };
+  const r = { loja, validade, aviso, email: !!b.email };
   await env.DB.prepare(`INSERT OR REPLACE INTO config (chave, valor) VALUES ('cashback_cliente', ?)`).bind(JSON.stringify(r)).run();
   await log('mudou o cashback de clientes', null, r);
   return json({ ok: true });
@@ -376,9 +379,9 @@ async function salvarRegras(env, b, log) {
 async function pessoas(env) {
   const hoje = hojeISO();
   const [vis, ado, loj, pads, cash, cli] = await Promise.all([
-    env.VISITA.prepare(`SELECT codigo, nome, whatsapp, cpf, email, data, valor_centavos, criado_em AS em FROM reservas WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
+    env.VISITA.prepare(`SELECT codigo, nome, whatsapp, cpf, email, data, turma, pessoas, valor_centavos, criado_em AS em FROM reservas WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
     env.ADOTE.prepare(`SELECT codigo, nome, whatsapp, cpf, email, valor_centavos, criado_em AS em FROM pedidos WHERE status = 'paga' AND whatsapp IS NOT NULL ORDER BY criado_em DESC LIMIT 3000`).all(),
-    env.DB.prepare(`SELECT codigo, cliente AS nome, whatsapp, cpf, valor_centavos, em, aceita FROM loja_vendas WHERE situacao = 'feita' AND whatsapp IS NOT NULL ORDER BY em DESC LIMIT 3000`).all(),
+    env.DB.prepare(`SELECT codigo, cliente AS nome, whatsapp, cpf, valor_centavos, em, aceita, visita_usado FROM loja_vendas WHERE situacao = 'feita' AND whatsapp IS NOT NULL ORDER BY em DESC LIMIT 3000`).all(),
     todos(env.DB.prepare('SELECT id, nome, whatsapp, cpf, email, plano FROM padrinhos WHERE ativo = 1')),
     todos(env.DB.prepare(`SELECT cpf, SUM(CASE tipo WHEN 'credito' THEN valor_centavos ELSE -valor_centavos END) AS saldo FROM cashback GROUP BY cpf`)),
     todos(env.DB.prepare('SELECT * FROM cli_cashback')),
@@ -387,15 +390,17 @@ async function pessoas(env) {
   const por = (r, ref) => {
     const f = fone55(r.whatsapp);
     if (!f) return null;
-    if (!m.has(f)) m.set(f, { ref, fone: f, nome: r.nome, cpf: null, email: null, total: 0, compras: 0, ultima: 0, visitou: null, vai: null, plano: null, adotou: false, loja: false, aceita: false });
+    if (!m.has(f)) m.set(f, { ref, fone: f, nome: r.nome, cpf: null, email: null, total: 0, compras: 0, ultima: 0, visitou: null, vai: null, plano: null, adotou: false, loja: false, aceita: false, credito: 0 });
     const c = m.get(f);
     c.nome = c.nome || r.nome; c.cpf = c.cpf || r.cpf || null; c.email = c.email || r.email || null;
     return c;
   };
   const somar = (r, extra) => { const c = por(r, r.codigo); if (!c) return; if (r.valor_centavos) { c.total += r.valor_centavos; c.compras++; } c.ultima = Math.max(c.ultima, r.em); extra(c); };
   vis.results.forEach((r) => somar(r, (c) => { if (r.data <= hoje) c.visitou = c.visitou > r.data ? c.visitou : r.data; else c.vai = c.vai && c.vai < r.data ? c.vai : r.data; }));
+  // Crédito do dia: R$ 25 por pessoa das reservas de hoje (cortesia também, evento não), menos o que já foi usado hoje.
+  vis.results.filter((r) => r.data === hoje && EVENTOS_VISITA[hoje]?.turma !== r.turma).forEach((r) => { const c = por(r, r.codigo); if (c) c.credito += r.pessoas * CREDITO_VISITA; });
   ado.results.forEach((r) => somar(r, () => {}));
-  loj.results.forEach((r) => somar(r, (c) => { c.loja = true; if (r.aceita) c.aceita = true; }));
+  loj.results.forEach((r) => somar(r, (c) => { c.loja = true; if (r.aceita) c.aceita = true; if (hojeISO(r.em) === hoje) c.credito = Math.max(0, c.credito - r.visita_usado); }));
   pads.forEach((r) => { const c = por(r, 'P' + r.id); if (!c) return; c.adotou = true; if (!c.plano || DESCONTO_PADRINHO[r.plano] > DESCONTO_PADRINHO[c.plano]) c.plano = r.plano; });
   const saldo = new Map(cash.map((r) => [r.cpf, r.saldo])), mov = Map.groupBy(cli, (r) => r.fone);
   for (const c of m.values()) {
@@ -411,7 +416,7 @@ async function buscarCliente(env, q) {
   if (termos.join('').length < 2) return json({ clientes: [] });
   const l = (await pessoas(env)).filter((c) => { const n = semAcento(c.nome).split(/\s+/); return termos.every((t) => n.some((p) => p.startsWith(t))); })
     .sort((a, b) => (b.visitou === hoje) - (a.visitou === hoje) || b.ultima - a.ultima).slice(0, 8);
-  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, cashback: Math.max(0, c.cashback), vence: c.vence })) });
+  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, credito: c.credito, credito_pessoa: CREDITO_VISITA, cashback: Math.max(0, c.cashback), vence: c.vence })) });
 }
 
 const dBR = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
@@ -433,21 +438,6 @@ export async function clientes(env) {
       assunto: prox ? { motivo: prox[0], rotulo: prox[1], whats: linkWhats(c.fone, prox[2]) } : null };
   }).sort((a, b) => !!b.assunto - !!a.assunto || b.ultima - a.ultima);
   return { clientes: lista.slice(0, 500), total: lista.length, para_falar: lista.filter((c) => c.assunto).length, regra };
-}
-
-// Crédito da visita: entra no dia da visita, sobre o valor pago, para quem não é padrinho. Só visitas a partir do dia em que a regra foi salva.
-export async function creditarVisitas(env) {
-  const r = await regrasCashback(env), hoje = hojeISO();
-  if (!r) return;
-  const de = r.desde > somarDias(hoje, -7) ? r.desde : somarDias(hoje, -7);
-  const { results } = await env.VISITA.prepare(`SELECT codigo, whatsapp, cpf, data, valor_centavos, status FROM reservas WHERE status IN ('paga','cancelada') AND valor_centavos > 0 AND whatsapp IS NOT NULL AND data BETWEEN ? AND ?`).bind(de, hoje).all();
-  const pads = await todos(env.DB.prepare('SELECT cpf, whatsapp FROM padrinhos WHERE ativo = 1')), pc = new Set(pads.map((p) => p.cpf).filter(Boolean)), pf = new Set(pads.map((p) => fone55(p.whatsapp)).filter(Boolean)), st = [];
-  for (const v of results) {
-    const f = fone55(v.whatsapp);
-    if (v.status === 'cancelada') st.push(env.DB.prepare(`DELETE FROM cli_cashback WHERE tipo = 'credito' AND fonte = 'visita' AND ref = ?`).bind(v.codigo));
-    else if (r.visita && f && !pc.has(v.cpf) && !pf.has(f)) st.push(env.DB.prepare(`INSERT OR IGNORE INTO cli_cashback (fone, tipo, valor_centavos, fonte, ref, expira, em) VALUES (?, 'credito', ?, 'visita', ?, ?, ?)`).bind(f, cashbackDe(v.valor_centavos, r.visita), v.codigo, somarDias(v.data, r.validade), Date.now()));
-  }
-  await lote(env, st);
 }
 
 // Lembrete por e-mail, uma vez por vencimento, se o sócio ligou essa opção nas regras.
@@ -658,5 +648,5 @@ export async function rotina8h(env, avisar, agora = Date.now()) {
 
 export async function cronControle(env, avisar) {
   // Cada parte é independente: se uma falhar, as outras seguem.
-  for (const f of [baixarVisitas, baixarAdocoes, juntarRecebimentos, creditarVisitas, conciliar, (e) => rotina8h(e, avisar)]) try { await f(env); } catch (e) { console.error('controle', f.name, e); }
+  for (const f of [baixarVisitas, baixarAdocoes, juntarRecebimentos, conciliar, (e) => rotina8h(e, avisar)]) try { await f(env); } catch (e) { console.error('controle', f.name, e); }
 }

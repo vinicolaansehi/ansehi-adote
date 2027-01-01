@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS loja_vendas (
   codigo TEXT PRIMARY KEY, chave TEXT UNIQUE, -- chave gerada no aparelho: toque duplo não vende duas vezes
   itens TEXT NOT NULL,               -- JSON [{id, nome, qtd, preco}]
   cliente TEXT, whatsapp TEXT, cpf TEXT, aceita INTEGER NOT NULL DEFAULT 0, -- aceita: quer receber mensagens da ANSEHI
-  cashback_usado INTEGER NOT NULL DEFAULT 0, desconto_pct INTEGER NOT NULL DEFAULT 0, valor_centavos INTEGER NOT NULL,
+  cashback_usado INTEGER NOT NULL DEFAULT 0, visita_usado INTEGER NOT NULL DEFAULT 0, -- visita_usado: crédito do dia da visita
+  desconto_pct INTEGER NOT NULL DEFAULT 0, valor_centavos INTEGER NOT NULL,
   forma TEXT NOT NULL, parcelas INTEGER NOT NULL DEFAULT 1,
   usuario_id INTEGER NOT NULL, usuario TEXT NOT NULL,
   situacao TEXT NOT NULL DEFAULT 'feita', em INTEGER NOT NULL -- feita, cancelada
@@ -99,11 +100,12 @@ CREATE TABLE IF NOT EXISTS cli_contatos (
 );
 
 -- Cashback de quem não é padrinho (o do padrinho segue na tabela cashback, por CPF). Extrato por WhatsApp, com validade.
--- Regras em config.cashback_cliente: { visita, loja, validade, aviso, desde }. Sem regra salva, nada é creditado.
+-- O crédito do dia da visita não passa por aqui: é calculado da reserva menos loja_vendas.visita_usado.
+-- Regras em config.cashback_cliente: { loja, validade, aviso, email }. Sem regra salva, nada é creditado.
 CREATE TABLE IF NOT EXISTS cli_cashback (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   fone TEXT NOT NULL, tipo TEXT NOT NULL,  -- credito, uso
-  valor_centavos INTEGER NOT NULL, fonte TEXT NOT NULL, ref TEXT NOT NULL, -- fonte: visita, loja
+  valor_centavos INTEGER NOT NULL, fonte TEXT NOT NULL, ref TEXT NOT NULL, -- fonte: loja
   expira TEXT, em INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_cli_cashback_ref ON cli_cashback (tipo, fonte, ref);
