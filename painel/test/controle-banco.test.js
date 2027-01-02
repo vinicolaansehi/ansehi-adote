@@ -164,6 +164,16 @@ test('crédito da visita: em qualquer venda acima de R$ 120, 25 por adulto, até
   try { assert.equal(await restam(), 0); assert.equal((await vende(1)).s, 400); } finally { EVENTOS_VISITA[dia(0)] = antes; }
 });
 
+test('total de hoje: soma por forma e por pessoa, sem canceladas; vendas vê só o próprio', async () => {
+  const { env, chamar } = montar();
+  const v = (u, chave, forma, id) => chamar(u, '/vendas', { chave, forma, itens: [{ id, qtd: 1 }] });
+  await v(socio, 'hj000001', 'pix', 1); await v(vend, 'hj000002', 'cartao', 2);
+  const c = await v(vend, 'hj000003', 'pix', 3); await chamar(vend, `/vendas/${c.codigo}/cancelar`, {});
+  await v(socio, 'hj000004', 'pix', 1); env.DB.db.exec(`UPDATE loja_vendas SET em = em - 2 * 864e5 WHERE chave = 'hj000004'`);
+  assert.deepEqual((await chamar(socio, '/vendas')).hoje, { valor: 38000, n: 2, credito: 0, formas: [['pix', 20000], ['cartao', 18000]], pessoas: [['Gustavo', 20000], ['Ket', 18000]] });
+  assert.deepEqual((await chamar(vend, '/vendas')).hoje, { valor: 18000, n: 1, credito: 0, formas: [['cartao', 18000]], pessoas: [] });
+});
+
 test('cashback da loja: busca sem expor dados, ganha, usa e é lembrado', async () => {
   const { env, chamar } = montar();
   env.VISITA.db.prepare(`INSERT INTO reservas VALUES ('V1',?,0,2,2,'Ána Souza','31977776666','52998224725','ana@exemplo.com',50000,'pix',1,'paga',?)`).run(dia(-3), Date.now());
