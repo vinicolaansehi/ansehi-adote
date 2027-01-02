@@ -6,7 +6,7 @@ export const FORMAS = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' };
 export const DESCONTO_PADRINHO = { ess: 10, sel: 15, res: 15, duo: 25 }; // doc 02, seção 3
 export const PARCELADO_ACIMA = 50000; // 3x sem juros acima de R$ 500 (cardápio)
 export const SAQUE_DIAS = 2;
-export const CREDITO_MINIMO = 12000; // o crédito da visita só vale em compra acima disto, um por compra (Gustavo, 01/01/2027)
+export const CREDITO_MINIMO = 12000; // o crédito da visita só vale em compra acima disto (Gustavo, 01/01/2027)
 export const CREDITO_VISITA = 2500; // por adulto da reserva (até 17 anos não ganha), só na loja física e só no dia da visita (Gustavo, 01/01/2027)
 
 const dig = (s) => String(s || '').replace(/\D/g, '');

@@ -140,26 +140,28 @@ test('segunda, 8h: e-mail automático uma vez, resto no aviso; chegou vira estoq
   assert.equal((await chamar(socio, '/financeiro')).contas[0].valor_centavos, 120000);
 });
 
-test('crédito da visita: um de R$ 25 por compra acima de R$ 120, por adulto, só hoje; cancelar devolve; evento não tem', async () => {
+test('crédito da visita: em qualquer venda acima de R$ 120, 25 por adulto, até o total de adultos do dia; cancelar devolve; evento não tem', async () => {
   const { env, chamar } = montar();
   const res = (c, d, p, n, w, v = 50000, s = 'paga') => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,?,?,?,?,NULL,NULL,?,'pix',1,?,?)`).run(c, d, p, p + 2, n, w, v, s, Date.now());
-  res('V1', dia(0), 2, 'Ána Souza', '31977776666'); res('V2', dia(1), 2, 'Bia Lima', '31966665555'); res('V3', dia(-1), 2, 'Caio Reis', '31955554444'); res('V4', dia(0), 1, 'Davi Cortesia', '31944443333', 0);
-  const de = async (q) => (await chamar(vend, '/buscar?q=' + q)).clientes[0];
+  res('V1', dia(0), 2, 'Ána Souza', '31977776666'); res('V2', dia(1), 9, 'Bia Lima', '31966665555'); res('V3', dia(-1), 9, 'Caio Reis', '31955554444'); res('V4', dia(0), 3, 'Davi Cortesia', '31944443333', 0);
+  const de = async (q) => (await chamar(vend, '/buscar?q=' + q)).clientes[0], restam = async () => (await chamar(vend, '/produtos')).credito.restam;
   let n = 0;
-  const vende = async (q, item = 1, qtd = 1, credito = true) => chamar(vend, '/vendas', { chave: 'cv00000' + n++, ref: (await de(q)).ref, credito, itens: [{ id: item, qtd }], forma: 'pix' });
-  assert.equal((await de('ana')).creditos, 2); assert.equal((await de('bia')).creditos, 0); assert.equal((await de('caio')).creditos, 0); assert.equal((await de('davi')).creditos, 1);
-  assert.equal((await vende('ana', 12, 2)).valor_centavos, 12000); // R$ 120 exatos não vale
-  assert.equal((await vende('ana', 1, 1, false)).valor_centavos, 20000); assert.equal((await de('ana')).creditos, 2);
-  const v = await vende('ana', 1, 3); assert.equal(v.valor_centavos, 57500); assert.equal((await de('ana')).creditos, 1); // não soma
-  assert.equal((await vende('ana')).valor_centavos, 17500); assert.equal((await vende('ana')).valor_centavos, 20000);
-  assert.equal((await vende('bia')).valor_centavos, 20000);
-  await chamar(vend, `/vendas/${v.codigo}/cancelar`, {}); assert.equal((await de('ana')).creditos, 1);
+  const vende = async (credito, x = {}, item = 1, qtd = 1) => chamar(vend, '/vendas', { chave: 'cv0000' + (10 + n++), credito, itens: [{ id: item, qtd }], forma: 'pix', ...x });
+  assert.equal((await de('ana')).creditos, 2); assert.equal(await restam(), 5);
+  assert.equal((await vende(1, {}, 12, 2)).s, 400); // R$ 120 exatos não vale
+  assert.equal((await vende(-1)).s, 400); assert.equal((await vende(1.5)).s, 400); assert.equal((await vende(6, {}, 1, 2)).s, 400);
+  assert.equal((await vende(1, { cliente: 'Acompanhante' })).valor_centavos, 17500); // sem reserva no nome
+  const v = await vende(2, { ref: (await de('ana')).ref }); assert.equal(v.valor_centavos, 15000);
+  assert.equal(await restam(), 2); assert.equal((await de('ana')).creditos, 0);
+  assert.equal((await vende(3)).s, 400);
+  await chamar(vend, `/vendas/${v.codigo}/cancelar`, {}); assert.equal(await restam(), 4); assert.equal((await de('ana')).creditos, 2);
+  assert.equal((await vende(true)).valor_centavos, 17500); // tela aberta antes desta versão
   // padrinho: o mínimo conta depois do desconto do plano (R$ 140 com 15% = R$ 119)
   env.DB.db.exec(`INSERT INTO padrinhos (nome, whatsapp, cpf, plano, ativo, origem, atualizado_em) VALUES ('Davi Cortesia','31944443333','52998224725','sel',1,'teste',0)`);
-  assert.equal((await vende('davi', 4)).valor_centavos, 11900); assert.equal((await vende('davi')).valor_centavos, 14500);
+  const ref = (await de('davi')).ref; assert.equal((await vende(1, { ref }, 4)).s, 400); assert.equal((await vende(1, { ref })).valor_centavos, 14500);
   const { EVENTOS_VISITA } = await import('../src/regras.js'), antes = EVENTOS_VISITA[dia(0)];
   EVENTOS_VISITA[dia(0)] = { turma: 0, nome: 'Entardecer' };
-  try { assert.equal((await de('ana')).creditos, 0); } finally { if (antes) EVENTOS_VISITA[dia(0)] = antes; else delete EVENTOS_VISITA[dia(0)]; }
+  try { assert.equal(await restam(), 0); assert.equal((await vende(1)).s, 400); } finally { EVENTOS_VISITA[dia(0)] = antes; }
 });
 
 test('cashback da loja: busca sem expor dados, ganha, usa e é lembrado', async () => {

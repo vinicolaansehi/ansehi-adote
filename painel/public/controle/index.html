@@ -135,12 +135,12 @@ async function rota(manter) {
 const recarregar = () => rota(true);
 
 // ---------- Vender ----------
-let PRODS = [];
+let PRODS = [], CRED = { restam: 0 };
 const somaVenda = () => PRODS.reduce((s, p) => s + (carrinho[p.id] || 0) * p.preco_centavos, 0);
 const porCategoria = (l) => [...Map.groupBy(l, (p) => p.categoria)];
 async function telaVender(el) {
   const [a, b] = await Promise.all([ctl('produtos'), ctl('vendas')]);
-  PRODS = a.produtos;
+  PRODS = a.produtos; CRED = a.credito;
   el.innerHTML = porCategoria(PRODS).map(([c, l]) => `<h2>${esc(c)}</h2><div class="card">${l.map((p) => `<div class="li"><div><b>${esc(p.nome)}</b><small>${brl(p.preco_centavos)}${p.contado ? ` · ${p.saldo >= 1 ? nf(Math.floor(p.saldo)) + ' em estoque' : 'sem estoque no sistema'}` : ''}</small></div>
     <div class="qt"><button data-m="${p.id}" aria-label="Tirar ${esc(p.nome)}" ${carrinho[p.id] ? '' : 'hidden'}>−</button><span data-q="${p.id}">${carrinho[p.id] || ''}</span><button class="mais" data-p="${p.id}" aria-label="Pôr ${esc(p.nome)}">+</button></div></div>`).join('')}</div>`).join('')
     + `<h2>Últimas vendas</h2><div class="card">${b.vendas.map((v) => `<div class="li"><div><b>${esc(v.itens.map((i) => `${i.qtd}x ${i.nome}`).join(', '))}</b><small>${quando(v.em)} · ${FORMA[v.forma]}${v.parcelas > 1 ? ` ${v.parcelas}x` : ''}${v.cliente ? ' · ' + esc(v.cliente) : ''} · ${esc(v.usuario)}</small>
@@ -158,20 +158,24 @@ function barraVenda() {
   $('.btn', d).onclick = fecharVenda; $('#app').append(d);
 }
 function fecharVenda() {
-  chaveVenda ||= crypto.randomUUID(); venda = { forma: 'pix', parcelas: 1, desc: 0, cli: null, usar: false };
+  chaveVenda ||= crypto.randomUUID(); venda = { forma: 'pix', parcelas: 1, desc: 0, cli: null, usar: false, cred: 0 };
   const d = folha(`<h2>Fechar venda</h2><p class="sub">${PRODS.filter((p) => carrinho[p.id]).map((p) => `${carrinho[p.id]}x ${esc(p.nome)}`).join(', ')}</p>
     <div class="seg" data-s="forma"><button type="button" data-v="pix">Pix</button><button type="button" data-v="cartao">Cartão</button><button type="button" data-v="dinheiro">Dinheiro</button></div><div id="parc"></div>
     <label>Nome do cliente<input name="cliente" autocomplete="off" placeholder="Escreva o nome para buscar"></label><div id="ach"></div>
     <div id="novo"><div class="g2"><label>WhatsApp<input name="whatsapp" inputmode="tel"></label><label>CPF<input name="cpf" inputmode="numeric"></label></div></div>
-    <label class="chk"><input type="checkbox" name="aceita">O cliente aceita receber mensagens da ANSEHI no WhatsApp</label><div id="pad"></div>
+    <label class="chk"><input type="checkbox" name="aceita">O cliente aceita receber mensagens da ANSEHI no WhatsApp</label><div id="pad"></div><div id="cred"></div>
     <p style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 0">Total <b id="tot" style="font:400 30px 'Faculty Glyphic',serif"></b></p>`,
   { rotulo: 'Registrar venda', faz: async (f) => {
-    const r = await ctl('vendas', { ...f, ref: venda.cli?.ref, usar_cashback: venda.usar, credito: venda.cred, aceita: !!f.aceita, forma: venda.forma, parcelas: venda.parcelas, chave: chaveVenda, itens: Object.entries(carrinho).map(([id, qtd]) => ({ id: Number(id), qtd })) });
+    const r = await ctl('vendas', { ...f, ref: venda.cli?.ref, usar_cashback: venda.usar, credito: venda.vale, aceita: !!f.aceita, forma: venda.forma, parcelas: venda.parcelas, chave: chaveVenda, itens: Object.entries(carrinho).map(([id, qtd]) => ({ id: Number(id), qtd })) });
     carrinho = {}; chaveVenda = null; toast(`Venda registrada: ${brl(r.valor_centavos)}${r.ganhou ? `. Cliente ganhou ${brl(r.ganhou)} de cashback` : ''}`); recarregar();
   } });
   const pinta = () => {
     let t = Math.round(somaVenda() * (1 - venda.desc / 100));
-    if (venda.cred) t -= venda.cli.credito;
+    // venda.cred é o que o vendedor pediu; venda.vale é o que cabe nesta compra.
+    const max = t > CRED.minimo ? Math.min(CRED.restam, Math.floor(t / CRED.valor)) : 0; venda.vale = Math.min(venda.cred, max);
+    $('#cred', d).innerHTML = !CRED.restam ? '' : `<div class="card" style="margin-top:12px"><div class="li"><div><b>Crédito da visita</b><small>${max ? `${brl(CRED.valor)} por adulto que veio na visita de hoje.${venda.cli?.creditos ? ` Esta reserva ainda tem ${brl(venda.cli.creditos * CRED.valor)}.` : ''}` : `Só em compra acima de ${brl(CRED.minimo)}.`}</small></div>${max ? `<div class="qt"><button type="button" data-k="-1" aria-label="Menos ${brl(CRED.valor)}">−</button><span style="min-width:58px">R$ ${venda.vale * CRED.valor / 100}</span><button type="button" class="mais" data-k="1" aria-label="Mais ${brl(CRED.valor)}">+</button></div>` : ''}</div></div>`;
+    $$('[data-k]', d).forEach((b) => (b.onclick = () => { venda.cred = Math.max(0, Math.min(max, venda.vale + Number(b.dataset.k))); pinta(); }));
+    t -= venda.vale * CRED.valor;
     if (venda.usar) t -= Math.min(t, venda.cli.cashback);
     if (t <= 50000 || venda.forma !== 'cartao') venda.parcelas = 1;
     $('#tot', d).textContent = brl(t);
@@ -185,10 +189,9 @@ function fecharVenda() {
   const escolher = (c) => {
     venda.cli = c; venda.usar = false; venda.desc = c?.desconto || 0; $('#novo', d).hidden = !!c; $('#pad', d).innerHTML = ''; nome.readOnly = !!c;
     if (c) nome.value = c.nome;
-    const comDesc = Math.round(somaVenda() * (1 - venda.desc / 100)), podeCred = !!c?.creditos && comDesc > c.credito_minimo; venda.cred = podeCred;
-    ach.innerHTML = c ? `<div class="card" style="margin-top:8px"><div class="li"><div><b>Dados já cadastrados</b><small>WhatsApp final ${esc(c.final)}${c.desconto ? ` · padrinho, ${c.desconto}% de desconto` : ''}</small></div><button type="button" class="btn sec" id="outro">Trocar</button></div>${c.creditos ? (podeCred ? `<div class="li"><label class="chk" style="margin:0"><input type="checkbox" id="cred" checked><span>Crédito da visita: ${brl(c.credito)}<small>Um por compra. ${c.creditos === 1 ? 'Resta 1' : `Restam ${c.creditos}`} hoje nesta reserva.</small></span></label></div>` : `<div class="li"><div><b>Crédito da visita: ${brl(c.credito)}</b><small>Só vale em compra acima de ${brl(c.credito_minimo)}. Esta está em ${brl(comDesc)}.</small></div></div>`) : ''}${c.cashback ? `<div class="li"><label class="chk" style="margin:0"><input type="checkbox" id="usar">Usar ${brl(c.cashback)} de cashback${c.vence ? `, vence em ${dBR(c.vence)}` : ''}</label></div>` : ''}</div>` : '';
-    if (c) { $('#outro', d).onclick = () => { nome.value = ''; escolher(null); nome.focus(); }; const x = $('#usar', d); if (x) x.onchange = () => { venda.usar = x.checked; pinta(); };
-      const cr = $('#cred', d); if (cr) cr.onchange = () => { venda.cred = cr.checked; pinta(); }; }
+    venda.cred = c?.creditos ? 1 : 0;
+    ach.innerHTML = c ? `<div class="card" style="margin-top:8px"><div class="li"><div><b>Dados já cadastrados</b><small>WhatsApp final ${esc(c.final)}${c.desconto ? ` · padrinho, ${c.desconto}% de desconto` : ''}</small></div><button type="button" class="btn sec" id="outro">Trocar</button></div>${c.cashback ? `<div class="li"><label class="chk" style="margin:0"><input type="checkbox" id="usar">Usar ${brl(c.cashback)} de cashback${c.vence ? `, vence em ${dBR(c.vence)}` : ''}</label></div>` : ''}</div>` : '';
+    if (c) { $('#outro', d).onclick = () => { nome.value = ''; escolher(null); nome.focus(); }; const x = $('#usar', d); if (x) x.onchange = () => { venda.usar = x.checked; pinta(); }; }
     pinta();
   };
   let espera;
