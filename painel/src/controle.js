@@ -3,7 +3,7 @@
 
 import { EVENTOS_VISITA, CASHBACK_PCT, cashbackDe, hojeISO, limitesMes, cpfValido } from './regras.js';
 import {
-  FORMAS, DESCONTO_PADRINHO, PARCELADO_ACIMA, SAQUE_DIAS, CREDITO_VISITA, somarDias, gatilhoDe, fimDaTurma, gastoDaTurma, gastoDaAdocao,
+  FORMAS, DESCONTO_PADRINHO, PARCELADO_ACIMA, SAQUE_DIAS, CREDITO_VISITA, CREDITO_MINIMO, somarDias, gatilhoDe, fimDaTurma, gastoDaTurma, gastoDaAdocao,
   sugerirCompra, textoPedido, textoQtd, linkWhats, casar, comissaoDe, lerPagamentoMP, saldoComValidade, semAcento,
 } from './controle-regras.js';
 
@@ -133,10 +133,8 @@ async function vender(env, u, b, log) {
   const pad = (cpf ? await padrinhoDe(env, cpf) : null) || (pessoa?.plano ? { nome: pessoa.nome, desconto: DESCONTO_PADRINHO[pessoa.plano] || 0, cashback: 0 } : null), desconto = pad?.desconto || 0;
   const itens = prods.map((p) => ({ id: p.id, nome: p.nome, qtd: linhas.get(p.id), preco: p.preco_centavos }));
   const bruto = itens.reduce((s, i) => s + i.qtd * i.preco, 0), cheio = Math.round(bruto * (1 - desconto / 100));
-  // Primeiro o crédito do dia da visita (vence hoje), depois o cashback.
-  const quantos = Number(b.credito_pessoas) || 0;
-  if (!Number.isInteger(quantos) || quantos < 0) return erro('Quantidade de pessoas inválida.');
-  const daVisita = pessoa ? Math.min(cheio, pessoa.credito, quantos * CREDITO_VISITA) : 0;
+  // Primeiro o crédito do dia da visita (um por compra, acima do mínimo, já com o desconto do plano), depois o cashback.
+  const daVisita = b.credito && pessoa && cheio > CREDITO_MINIMO ? Math.min(pessoa.credito, CREDITO_VISITA) : 0;
   const usado = b.usar_cashback && pessoa ? Math.min(cheio - daVisita, Math.max(0, pessoa.cashback)) : 0, valor = cheio - daVisita - usado;
   const parcelas = b.forma === 'cartao' ? Number(b.parcelas) || 1 : 1;
   if (![1, 2, 3].includes(parcelas)) return erro('Parcelamento em até 3 vezes.');
@@ -416,7 +414,7 @@ async function buscarCliente(env, q) {
   if (termos.join('').length < 2) return json({ clientes: [] });
   const l = (await pessoas(env)).filter((c) => { const n = semAcento(c.nome).split(/\s+/); return termos.every((t) => n.some((p) => p.startsWith(t))); })
     .sort((a, b) => (b.visitou === hoje) - (a.visitou === hoje) || b.ultima - a.ultima).slice(0, 8);
-  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, credito: c.credito, credito_pessoa: CREDITO_VISITA, cashback: Math.max(0, c.cashback), vence: c.vence })) });
+  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, creditos: Math.floor(c.credito / CREDITO_VISITA), credito: CREDITO_VISITA, credito_minimo: CREDITO_MINIMO, cashback: Math.max(0, c.cashback), vence: c.vence })) });
 }
 
 const dBR = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
