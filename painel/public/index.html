@@ -380,11 +380,11 @@ async function telaVisita(el) {
   const linha = (r, comData) => `<div class="linha"><div><div class="t">${esc(r.nome)}</div>
           ${comData ? `<div class="s"><b>${semana(r.data)}, ${dataBR(r.data)} · ${CFG.turmas[r.turma]}</b> · comprou ${quando(r.criado_em)}</div>` : ''}
           <div class="s">${r.adultos} adulto(s)${r.jovens ? `, ${r.jovens} de 6 a 17` : ''}${r.criancas ? `, ${r.criancas} até 5` : ''} · ${fone(r.whatsapp)} · ${esc(r.codigo)}</div>
-          ${tagOrigem(r.origem_rotulo)}${r.lancado_por && r.lancado_por !== r.origem_rotulo ? `<span class="tag">${esc(r.lancado_por)}</span>` : ''}${r.canal ? `<span class="tag">${esc(r.canal)}</span>` : ''}${tagStatus(r.status)}${r.checkin ? '<span class="tag ok">chegou</span>' : ''}
+          ${tagOrigem(r.origem_rotulo)}${r.lancado_por && r.lancado_por !== r.origem_rotulo ? `<span class="tag">${esc(r.lancado_por)}</span>` : ''}${r.canal ? `<span class="tag">${esc(r.canal)}</span>` : ''}${tagStatus(r.status)}${r.checkin ? '<span class="tag ok">chegou</span>' : r.faltou ? '<span class="tag pend">não compareceu</span>' : ''}
           ${r.obs ? `<div class="mini">${esc(r.obs)}</div>` : ''}
           ${r.status === 'paga' ? botaoWa(r.whatsapp, msgConfirmar(r, d.reservas)) : ''}</div>
           <div class="v"><div>${r.valor_centavos ? brl(r.valor_centavos) : 'cortesia'}</div><div class="mini">${esc(r.forma || '')}</div>
-          ${r.status === 'paga' && CFG.pode.checkin ? `<button class="btn ${r.checkin ? 'sec' : ''} peq" data-chk="${r.codigo}" data-des="${r.checkin ? 1 : ''}" style="margin-top:6px">${r.checkin ? 'Desfazer' : 'Check-in'}</button>` : ''}
+          ${r.status === 'paga' && CFG.pode.checkin ? `<button class="btn ${r.checkin ? 'sec' : ''} peq" data-chk="${r.codigo}" data-des="${r.checkin ? 1 : ''}" style="margin-top:6px">${r.checkin ? 'Desfazer' : 'Check-in'}</button>${!r.checkin && r.data <= hoje() ? `<br><button class="btn sec peq" data-chk="${r.codigo}" data-${r.faltou ? 'des' : 'falta'}="1" style="margin-top:6px">${r.faltou ? 'Desfazer falta' : 'Não compareceu'}</button>` : ''}` : ''}
           ${r.status === 'paga' ? `<br><button class="btn sec peq" data-rem="${r.codigo}" data-d="${r.data}" data-t="${r.turma}" data-n="${esc(r.nome)}" style="margin-top:6px">Remarcar</button>` : ''}
           ${r.status !== 'cancelada' && CFG.pode.cancelar ? `<br><button class="btn perigo peq" data-canc="${r.codigo}" style="margin-top:6px">Cancelar</button>` : ''}</div></div>`;
   el.innerHTML = `<div class="barra" style="margin-bottom:10px"><div class="seg">${[['proximas', 'Próximas'], ['canceladas', 'Canceladas'], ['todas', 'Todas']].map(([k, n]) => `<button data-f="${k}" class="${estado.visitaFiltro === k ? 'on' : ''}">${n}</button>`).join('')}</div>
@@ -394,13 +394,13 @@ async function telaVisita(el) {
     ${!lista.length ? '<p class="vazio">Nenhuma reserva.</p>' : !agrupar ? `<div class="card">${lista.map((r) => linha(r, true)).join('')}</div>` : Object.entries(grupos).map(([k, rs]) => {
       const [data, t] = k.split('|');
       const ativos = rs.filter((r) => r.status !== 'cancelada');
-      return `<div class="card"><div class="tit" style="margin:0 0 4px"><h3 style="font-size:17px">${semana(data)}, ${dataBR(data)} · ${CFG.turmas[t]}</h3><span class="mini">${ativos.reduce((s, r) => s + r.pessoas, 0)} pessoa(s) · ${ativos.filter((r) => r.checkin).length}/${ativos.length} chegaram</span></div>
+      return `<div class="card"><div class="tit" style="margin:0 0 4px"><h3 style="font-size:17px">${semana(data)}, ${dataBR(data)} · ${CFG.turmas[t]}</h3><span class="mini">${ativos.reduce((s, r) => s + r.pessoas, 0)} pessoa(s) · ${ativos.filter((r) => r.checkin).length}/${ativos.length} chegaram${ativos.some((r) => r.faltou) ? ` · ${ativos.filter((r) => r.faltou).length} não ${ativos.filter((r) => r.faltou).length === 1 ? 'veio' : 'vieram'}` : ''}</span></div>
         ${rs.map((r) => linha(r, false)).join('')}</div>`;
     }).join('')}`;
   el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { estado.visitaFiltro = b.dataset.f; rotear(); }));
   buscaViva(el, () => telaVisita(el));
   ligarFiltros(el, 'visita', () => telaVisita(el));
-  el.querySelectorAll('[data-chk]').forEach((b) => (b.onclick = async () => { await api(`visita/${b.dataset.chk}/checkin`, { method: 'POST', body: { desfazer: !!b.dataset.des } }); telaVisita(el); }));
+  el.querySelectorAll('[data-chk]').forEach((b) => (b.onclick = async () => { await api(`visita/${b.dataset.chk}/checkin`, { method: 'POST', body: { desfazer: !!b.dataset.des, faltou: !!b.dataset.falta } }); telaVisita(el); }));
   el.querySelectorAll('[data-rem]').forEach((b) => (b.onclick = () => formRemarcar(b.dataset, () => telaVisita(el))));
   el.querySelectorAll('[data-canc]').forEach((b) => (b.onclick = () => confirmar(b, async () => { await api(`visita/${b.dataset.canc}/cancelar`, { method: 'POST' }); toast('Reserva cancelada. A vaga voltou para a venda.'); telaVisita(el); })));
 }

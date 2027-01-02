@@ -164,6 +164,16 @@ test('crédito da visita: em qualquer venda acima de R$ 120, 25 por adulto, até
   try { assert.equal(await restam(), 0); assert.equal((await vende(1)).s, 400); } finally { EVENTOS_VISITA[dia(0)] = antes; }
 });
 
+test('não compareceu: sai do crédito do dia, do nome da visita e da baixa', async () => {
+  const { env, chamar } = montar();
+  const res = (c, n, w, a) => env.VISITA.db.prepare(`INSERT INTO reservas VALUES (?,?,0,?,?,?,?,NULL,NULL,1,'pix',1,'paga',0)`).run(c, dia(0), a, a, n, w);
+  res('V1', 'Ana Souza', '31977776666', 2); res('V2', 'Bia Lima', '31966665555', 3);
+  const restam = async () => (await chamar(vend, '/produtos')).credito.restam, bia = async () => (await chamar(vend, '/buscar?q=bia')).clientes[0];
+  assert.equal(await restam(), 5); assert.equal((await bia()).hoje, true);
+  env.DB.db.exec(`INSERT INTO checkins (codigo, usuario, em, faltou) VALUES ('V2','Silvia',0,1), ('V1','Silvia',0,0)`);
+  assert.equal(await restam(), 2); assert.equal((await bia()).hoje, false); assert.equal((await bia()).creditos, 0);
+});
+
 test('total de hoje: soma por forma e por pessoa, sem canceladas; vendas vê só o próprio', async () => {
   const { env, chamar } = montar();
   const v = (u, chave, forma, id) => chamar(u, '/vendas', { chave, forma, itens: [{ id, qtd: 1 }] });

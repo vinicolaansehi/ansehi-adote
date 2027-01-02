@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS lancamentos (
 CREATE TABLE IF NOT EXISTS checkins (
   codigo TEXT PRIMARY KEY,
   usuario TEXT NOT NULL,
-  em INTEGER NOT NULL
+  em INTEGER NOT NULL,
+  faltou INTEGER NOT NULL DEFAULT 0  -- 1 = não compareceu (coluna criada em produção em 02/01/2027)
 );
 
 -- Padrinhos e madrinhas: importados da planilha antiga, vindos do site do Adote ou lançados pela equipe.
