@@ -37,7 +37,7 @@ export async function rotasControle(req, env, u, url, registrar, avisar) {
   if (p === '/eu') return json({ nome: u.nome, perfil: u.perfil, pode: { estoque: pode(u, 'estoque'), clientes: pode(u, 'clientes'), financeiro: pode(u, 'financeiro') }, hoje: hojeISO() });
 
   // Vender e carteira: todos os perfis.
-  if (p === '/produtos') return json({ produtos: await todos(env.DB.prepare(`SELECT i.id, i.nome, i.categoria, i.preco_centavos, i.contado_em IS NOT NULL AS contado, COALESCE((SELECT SUM(qtd) FROM est_mov WHERE item_id = i.id),0) AS saldo FROM est_itens i WHERE i.ativo = 1 AND i.preco_centavos > 0 ORDER BY i.id`)) });
+  if (p === '/produtos') return json({ credito: { valor: CREDITO_VISITA, minimo: CREDITO_MINIMO, restam: await creditosHoje(env) }, produtos: await todos(env.DB.prepare(`SELECT i.id, i.nome, i.categoria, i.preco_centavos, i.contado_em IS NOT NULL AS contado, COALESCE((SELECT SUM(qtd) FROM est_mov WHERE item_id = i.id),0) AS saldo FROM est_itens i WHERE i.ativo = 1 AND i.preco_centavos > 0 ORDER BY i.id`)) });
   if (p === '/padrinho') return await verPadrinho(env, url.searchParams.get('cpf'));
   if (p === '/buscar') return await buscarCliente(env, url.searchParams.get('q'));
   if (p === '/vendas' && !post) return await listarVendas(env, u);
@@ -133,8 +133,13 @@ async function vender(env, u, b, log) {
   const pad = (cpf ? await padrinhoDe(env, cpf) : null) || (pessoa?.plano ? { nome: pessoa.nome, desconto: DESCONTO_PADRINHO[pessoa.plano] || 0, cashback: 0 } : null), desconto = pad?.desconto || 0;
   const itens = prods.map((p) => ({ id: p.id, nome: p.nome, qtd: linhas.get(p.id), preco: p.preco_centavos }));
   const bruto = itens.reduce((s, i) => s + i.qtd * i.preco, 0), cheio = Math.round(bruto * (1 - desconto / 100));
-  // Primeiro o crédito do dia da visita (um por compra, acima do mínimo, já com o desconto do plano), depois o cashback.
-  const daVisita = b.credito && pessoa && cheio > CREDITO_MINIMO ? Math.min(pessoa.credito, CREDITO_VISITA) : 0;
+  // Primeiro o crédito do dia da visita, depois o cashback. O vendedor escolhe quantos adultos usam nesta compra, mesmo que a
+  // reserva esteja em outro nome (Gustavo, 02/01/2027). O teto é o total de adultos com visita hoje.
+  const quantos = Number(b.credito) || 0, daVisita = quantos * CREDITO_VISITA;
+  if (!Number.isInteger(quantos) || quantos < 0) return erro('Crédito da visita inválido.');
+  if (quantos && cheio <= CREDITO_MINIMO) return erro('O crédito da visita vale em compra acima de R$ 120.');
+  if (daVisita > cheio) return erro('O crédito da visita passou do valor da compra.');
+  if (quantos && quantos > await creditosHoje(env)) return erro('Não há tantos créditos da visita disponíveis hoje.');
   const usado = b.usar_cashback && pessoa ? Math.min(cheio - daVisita, Math.max(0, pessoa.cashback)) : 0, valor = cheio - daVisita - usado;
   const parcelas = b.forma === 'cartao' ? Number(b.parcelas) || 1 : 1;
   if (![1, 2, 3].includes(parcelas)) return erro('Parcelamento em até 3 vezes.');
@@ -158,6 +163,14 @@ async function vender(env, u, b, log) {
   await env.DB.batch(st);
   await log('vendeu na loja', codigo, { valor, forma: b.forma, itens: itens.map((i) => `${i.qtd}x ${i.nome}`) });
   return json({ codigo, valor_centavos: valor, ganhou: ganha });
+}
+
+// Créditos de R$ 25 que ainda dá para usar hoje: um por adulto das visitas do dia (evento não), menos os já usados.
+async function creditosHoje(env) {
+  const hoje = hojeISO(), ev = EVENTOS_VISITA[hoje]?.turma;
+  const adultos = (await turmas(env, hoje, hoje)).filter((t) => t.turma !== ev).reduce((s, t) => s + t.adultos, 0);
+  const r = await env.DB.prepare(`SELECT COALESCE(SUM(visita_usado),0) AS v FROM loja_vendas WHERE situacao = 'feita' AND em >= ?`).bind(Date.parse(hoje + 'T00:00:00-03:00')).first();
+  return Math.max(0, adultos - Math.round(r.v / CREDITO_VISITA));
 }
 
 async function listarVendas(env, u) {
@@ -414,7 +427,7 @@ async function buscarCliente(env, q) {
   if (termos.join('').length < 2) return json({ clientes: [] });
   const l = (await pessoas(env)).filter((c) => { const n = semAcento(c.nome).split(/\s+/); return termos.every((t) => n.some((p) => p.startsWith(t))); })
     .sort((a, b) => (b.visitou === hoje) - (a.visitou === hoje) || b.ultima - a.ultima).slice(0, 8);
-  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, creditos: Math.floor(c.credito / CREDITO_VISITA), credito: CREDITO_VISITA, credito_minimo: CREDITO_MINIMO, cashback: Math.max(0, c.cashback), vence: c.vence })) });
+  return json({ clientes: l.map((c) => ({ ref: c.ref, nome: c.nome, final: c.fone.slice(-4), hoje: c.visitou === hoje, visitou: c.visitou, desconto: DESCONTO_PADRINHO[c.plano] || 0, creditos: Math.floor(c.credito / CREDITO_VISITA), cashback: Math.max(0, c.cashback), vence: c.vence })) });
 }
 
 const dBR = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
