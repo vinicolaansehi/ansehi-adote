@@ -177,7 +177,11 @@ async function listarVendas(env, u) {
   const meu = u.perfil === 'vendas';
   const v = await todos(env.DB.prepare(`SELECT v.codigo, v.itens, v.cliente, v.desconto_pct, v.valor_centavos, v.forma, v.parcelas, v.usuario_id, v.usuario, v.situacao, v.em, r.situacao AS pagamento
     FROM loja_vendas v LEFT JOIN fin_recebimentos r ON r.codigo = v.codigo WHERE (? = 0 OR v.usuario_id = ?) ORDER BY v.em DESC LIMIT 60`).bind(meu ? 1 : 0, u.id));
-  return json({ vendas: v.map((r) => ({ ...r, itens: JSON.parse(r.itens), pode_cancelar: podeCancelar(u, r) })) });
+  // Total de hoje para o topo da tela. Quem é de vendas vê só o próprio.
+  const hoje = await todos(env.DB.prepare(`SELECT forma, usuario, COUNT(*) AS n, SUM(valor_centavos) AS valor, SUM(visita_usado) AS credito FROM loja_vendas
+    WHERE situacao = 'feita' AND em >= ? AND (? = 0 OR usuario_id = ?) GROUP BY forma, usuario`).bind(Date.parse(hojeISO() + 'T00:00:00-03:00'), meu ? 1 : 0, u.id));
+  const por = (k) => Object.entries(hoje.reduce((o, r) => ({ ...o, [r[k]]: (o[r[k]] || 0) + r.valor }), {})).sort((a, c) => c[1] - a[1]), soma = (k) => hoje.reduce((s, r) => s + r[k], 0);
+  return json({ hoje: { valor: soma('valor'), n: soma('n'), credito: soma('credito'), formas: por('forma'), pessoas: meu ? [] : por('usuario') }, vendas: v.map((r) => ({ ...r, itens: JSON.parse(r.itens), pode_cancelar: podeCancelar(u, r) })) });
 }
 // O vendedor desfaz a própria venda no mesmo dia, enquanto o pagamento não foi conferido. Depois, só sócio.
 const podeCancelar = (u, v) => v.situacao === 'feita' && (u.perfil === 'socio' || (v.usuario_id === u.id && v.pagamento === 'aguardando' && hojeISO(v.em) === hojeISO()));

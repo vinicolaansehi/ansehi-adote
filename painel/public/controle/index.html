@@ -134,6 +134,9 @@ async function rota(manter) {
 }
 const recarregar = () => rota(true);
 
+// Voltou para o app na tela Vender: atualiza o total. O carrinho e uma venda aberta ficam como estão.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && EU && !$('#folha').open && (location.hash.slice(1) || 'vender') === 'vender') recarregar(); });
+
 // ---------- Vender ----------
 let PRODS = [], CRED = { restam: 0 };
 const somaVenda = () => PRODS.reduce((s, p) => s + (carrinho[p.id] || 0) * p.preco_centavos, 0);
@@ -141,7 +144,8 @@ const porCategoria = (l) => [...Map.groupBy(l, (p) => p.categoria)];
 async function telaVender(el) {
   const [a, b] = await Promise.all([ctl('produtos'), ctl('vendas')]);
   PRODS = a.produtos; CRED = a.credito;
-  el.innerHTML = porCategoria(PRODS).map(([c, l]) => `<h2>${esc(c)}</h2><div class="card">${l.map((p) => `<div class="li"><div><b>${esc(p.nome)}</b><small>${brl(p.preco_centavos)}${p.contado ? ` · ${p.saldo >= 1 ? nf(Math.floor(p.saldo)) + ' em estoque' : 'sem estoque no sistema'}` : ''}</small></div>
+  const h = b.hoje, parte = (l, nome) => l.map(([k, v]) => `${esc(nome(k))} ${brl(v)}`).join(' · ');
+  el.innerHTML = `<div class="saldo">${EU.perfil === 'vendas' ? 'Você vendeu hoje na loja' : 'Vendido hoje na loja'}<b>${brl(h.valor)}</b><p style="margin:0">${h.n ? `${h.n} ${h.n === 1 ? 'venda' : 'vendas'} · ${parte(h.formas, (k) => FORMA[k])}${h.pessoas.length > 1 ? `<br>${parte(h.pessoas, (k) => k)}` : ''}${h.credito ? `<br>Já descontados ${brl(h.credito)} de crédito da visita` : ''}` : 'Nenhuma venda ainda.'}</p></div>` + porCategoria(PRODS).map(([c, l]) => `<h2>${esc(c)}</h2><div class="card">${l.map((p) => `<div class="li"><div><b>${esc(p.nome)}</b><small>${brl(p.preco_centavos)}${p.contado ? ` · ${p.saldo >= 1 ? nf(Math.floor(p.saldo)) + ' em estoque' : 'sem estoque no sistema'}` : ''}</small></div>
     <div class="qt"><button data-m="${p.id}" aria-label="Tirar ${esc(p.nome)}" ${carrinho[p.id] ? '' : 'hidden'}>−</button><span data-q="${p.id}">${carrinho[p.id] || ''}</span><button class="mais" data-p="${p.id}" aria-label="Pôr ${esc(p.nome)}">+</button></div></div>`).join('')}</div>`).join('')
     + `<h2>Últimas vendas</h2><div class="card">${b.vendas.map((v) => `<div class="li"><div><b>${esc(v.itens.map((i) => `${i.qtd}x ${i.nome}`).join(', '))}</b><small>${quando(v.em)} · ${FORMA[v.forma]}${v.parcelas > 1 ? ` ${v.parcelas}x` : ''}${v.cliente ? ' · ' + esc(v.cliente) : ''} · ${esc(v.usuario)}</small>
       ${v.situacao === 'cancelada' ? '<span class="tag">Cancelada</span>' : v.pagamento === 'conferido' ? '<span class="tag ok">Pagamento conferido</span>' : ''}</div><div class="v">${brl(v.valor_centavos)}${v.pode_cancelar ? `<br><button class="btn sec" data-c="${v.codigo}">Cancelar</button>` : ''}</div></div>`).join('') || '<p class="vazio">Nenhuma venda ainda.</p>'}</div>`;
