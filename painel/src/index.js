@@ -358,12 +358,12 @@ async function mapaExtras(env, cods) {
     const parte = cods.slice(i, i + 90), q = parte.map(() => '?').join(',');
     const [a, b] = await Promise.all([
       env.DB.prepare(`SELECT codigo, usuario, canal FROM lancamentos WHERE codigo IN (${q})`).bind(...parte).all(),
-      env.DB.prepare(`SELECT codigo, usuario, em FROM checkins WHERE codigo IN (${q})`).bind(...parte).all(),
+      env.DB.prepare(`SELECT codigo, usuario, em, faltou FROM checkins WHERE codigo IN (${q})`).bind(...parte).all(),
     ]);
     a.results.forEach((r) => lan.set(r.codigo, r));
     b.results.forEach((r) => chk.set(r.codigo, r));
   }
-  return (c) => ({ canal: CANAIS[lan.get(c)?.canal] || null, lancado_por: lan.get(c)?.usuario || null, checkin: chk.get(c) || null });
+  return (c) => ({ canal: CANAIS[lan.get(c)?.canal] || null, lancado_por: lan.get(c)?.usuario || null, checkin: chk.get(c)?.faltou === 0 ? chk.get(c) : null, faltou: !!chk.get(c)?.faltou });
 }
 
 async function lancarVisita(env, u, b) {
@@ -450,6 +450,7 @@ async function remarcarVisita(env, u, codigo, b) {
      AND (? = 1 OR (SELECT COALESCE(SUM(pessoas),0) FROM reservas WHERE data = ? AND turma = ? AND codigo != ? AND (status = 'paga' OR (status = 'pendente' AND expira_em > ?))) + ? <= ?)`)
     .bind(data, turma, codigo, forcar ? 1 : 0, data, turma, codigo, agora, atual.pessoas, cap).run();
   if (!r.meta.changes) return erro(pode(u, 'cancelar') ? 'Não há vagas suficientes nessa turma. Marque "remarcar mesmo sem vaga" para forçar.' : 'Não há vagas suficientes nessa turma. Fale com um sócio.', 409);
+  await env.DB.prepare('DELETE FROM checkins WHERE codigo = ? AND faltou = 1').bind(codigo).run(); // nova data, começa sem falta
   await registrar(env, u, 'remarcou visita', codigo, { de: `${atual.data} ${TURMAS[atual.turma]}`, para: `${data} ${TURMAS[turma]}` });
   const email = b.avisar !== false && atual.email ? await enviarConfirmacao(codigo, atual.email) : false;
   return json({ ok: true, email, tem_email: !!atual.email });
@@ -458,8 +459,9 @@ async function remarcarVisita(env, u, codigo, b) {
 async function checkin(env, u, codigo, b) {
   if (!pode(u, 'checkin')) return erro('Seu perfil não faz check-in.', 403);
   if (b.desfazer) await env.DB.prepare('DELETE FROM checkins WHERE codigo = ?').bind(codigo).run();
-  else await env.DB.prepare('INSERT OR IGNORE INTO checkins (codigo, usuario, em) VALUES (?,?,?)').bind(codigo, u.nome, Date.now()).run();
-  await registrar(env, u, b.desfazer ? 'desfez check-in' : 'fez check-in', codigo);
+  // Quem foi marcado como ausente e chegou depois vira check-in, e o contrário também.
+  else await env.DB.prepare('INSERT INTO checkins (codigo, usuario, em, faltou) VALUES (?,?,?,?) ON CONFLICT(codigo) DO UPDATE SET usuario = excluded.usuario, em = excluded.em, faltou = excluded.faltou WHERE faltou != excluded.faltou').bind(codigo, u.nome, Date.now(), b.faltou ? 1 : 0).run();
+  await registrar(env, u, b.desfazer ? 'desfez check-in' : b.faltou ? 'marcou que não compareceu' : 'fez check-in', codigo);
   return json({ ok: true });
 }
 
@@ -814,7 +816,7 @@ async function exportar(env, url) {
     const ex = await mapaExtras(env, results.map((r) => r.codigo));
     linhas = [['codigo', 'data', 'turma', 'status', 'nome', 'cpf', 'whatsapp', 'email', 'adultos', 'jovens', 'criancas', 'pessoas', 'valor', 'forma', 'origem', 'canal', 'checkin', 'criado_em', 'obs'],
       ...results.map((r) => [r.codigo, r.data, TURMAS[r.turma], r.status, r.nome, r.cpf, r.whatsapp, r.email, r.adultos, r.jovens, r.criancas, r.pessoas, (r.valor_centavos / 100).toFixed(2).replace('.', ','),
-        r.forma, rotuloOrigem(r.origem), ex(r.codigo).canal, ex(r.codigo).checkin ? 'sim' : '', dataBR(r.criado_em), r.obs])];
+        r.forma, rotuloOrigem(r.origem), ex(r.codigo).canal, ex(r.codigo).checkin ? 'sim' : ex(r.codigo).faltou ? 'não compareceu' : '', dataBR(r.criado_em), r.obs])];
   } else if (tipo === 'cashback.csv') {
     const { results } = await env.DB.prepare('SELECT c.*, (SELECT nome FROM padrinhos p WHERE p.cpf = c.cpf ORDER BY ativo DESC LIMIT 1) AS nome FROM cashback c ORDER BY em DESC').all();
     linhas = [['data', 'nome', 'cpf', 'tipo', 'valor', 'compra', 'pct', 'fonte', 'referencia', 'obs', 'lancado_por'],

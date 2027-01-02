@@ -237,8 +237,10 @@ async function sacar(env, u, log, avisar) {
 // ---------- Estoque ----------
 
 const consumoDe = (env) => todos(env.DB.prepare('SELECT * FROM est_consumo WHERE confirmado = 1'));
+// Quem foi marcado no painel como "não compareceu" não gasta taça nem crédito, e não recebe o agradecimento da visita.
+const faltas = async (env) => (await todos(env.DB.prepare('SELECT codigo FROM checkins WHERE faltou = 1'))).map((r) => r.codigo);
 async function turmas(env, de, ate) {
-  return (await env.VISITA.prepare(`SELECT data, turma, SUM(adultos) AS adultos, SUM(pessoas) AS pessoas FROM reservas WHERE status = 'paga' AND data BETWEEN ? AND ? GROUP BY data, turma`).bind(de, ate).all()).results
+  return (await env.VISITA.prepare(`SELECT data, turma, SUM(adultos) AS adultos, SUM(pessoas) AS pessoas FROM reservas WHERE status = 'paga' AND data BETWEEN ? AND ? AND codigo NOT IN (SELECT value FROM json_each(?)) GROUP BY data, turma`).bind(de, ate, JSON.stringify(await faltas(env))).all()).results
     .map((t) => { const e = EVENTOS_VISITA[t.data]; return { ...t, gatilho: gatilhoDe(e?.turma === t.turma ? e : null) }; });
 }
 
@@ -411,9 +413,10 @@ async function pessoas(env) {
     return c;
   };
   const somar = (r, extra) => { const c = por(r, r.codigo); if (!c) return; if (r.valor_centavos) { c.total += r.valor_centavos; c.compras++; } c.ultima = Math.max(c.ultima, r.em); extra(c); };
-  vis.results.forEach((r) => somar(r, (c) => { if (r.data <= hoje) c.visitou = c.visitou > r.data ? c.visitou : r.data; else c.vai = c.vai && c.vai < r.data ? c.vai : r.data; }));
+  const fora = new Set(await faltas(env));
+  vis.results.forEach((r) => somar(r, (c) => { if (fora.has(r.codigo)) return; if (r.data <= hoje) c.visitou = c.visitou > r.data ? c.visitou : r.data; else c.vai = c.vai && c.vai < r.data ? c.vai : r.data; }));
   // Crédito do dia: R$ 25 por adulto das reservas de hoje (cortesia também, evento não), menos o que já foi usado hoje.
-  vis.results.filter((r) => r.data === hoje && EVENTOS_VISITA[hoje]?.turma !== r.turma).forEach((r) => { const c = por(r, r.codigo); if (c) c.credito += r.adultos * CREDITO_VISITA; });
+  vis.results.filter((r) => r.data === hoje && !fora.has(r.codigo) && EVENTOS_VISITA[hoje]?.turma !== r.turma).forEach((r) => { const c = por(r, r.codigo); if (c) c.credito += r.adultos * CREDITO_VISITA; });
   ado.results.forEach((r) => somar(r, () => {}));
   loj.results.forEach((r) => somar(r, (c) => { c.loja = true; if (r.aceita) c.aceita = true; if (hojeISO(r.em) === hoje) c.credito = Math.max(0, c.credito - r.visita_usado); }));
   pads.forEach((r) => { const c = por(r, 'P' + r.id); if (!c) return; c.adotou = true; if (!c.plano || DESCONTO_PADRINHO[r.plano] > DESCONTO_PADRINHO[c.plano]) c.plano = r.plano; });
